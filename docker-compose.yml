@@ -11,7 +11,7 @@ services:
     ports:
       - "${PORT:-3001}:3001"
     environment:
-      - NODE_ENV=production
+      - RUST_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
       - MASTER_PASSWORD=${MASTER_PASSWORD:-changeme123}

@@ -1,6 +1,6 @@
 # 🐳 OmniAchievements Docker Image
 
-Official multi-architecture Docker container for **OmniAchievements** — the self-hosted cross-platform game & achievement synchronizer for iOS, iPadOS, Web, and SteamOS (Steam Deck & other handhelds).
+Official multi-architecture Rust Docker container for **OmniAchievements v1.0.0** — the self-hosted cross-platform game & achievement synchronizer powered by Axum, SQLx SQLite, Leptos WebAssembly, Pure Native SwiftUI (iOS 16+), and a Rust Decky backend for SteamOS (Steam Deck & other handhelds).
 
 [![Image Size](https://img.shields.io/badge/Multi--Arch-amd64%20%7C%20arm64-blue?logo=docker)](https://github.com/santx1/OmniAchievements/pkgs/container/omniachievements)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-ghcr.io%2Fsantx1%2Fomniachievements-2496ED?logo=github)](https://github.com/santx1/OmniAchievements/pkgs/container/omniachievements)
@@ -48,7 +48,7 @@ services:
     ports:
       - "3001:3001"
     environment:
-      - NODE_ENV=production
+      - RUST_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
       - MASTER_PASSWORD=MySecretPassword123!   # Change this! Protects the web UI
@@ -147,7 +147,7 @@ By mapping `-v ./data:/app/data` (or `-v $(pwd)/data:/app/data`):
        ports:
          - "3001:3001"
        environment:
-         - NODE_ENV=production
+         - RUST_ENV=production
          - PORT=3001
          - DATA_DIR=/app/data
          - MASTER_PASSWORD=MySecretPassword123!

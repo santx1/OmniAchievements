@@ -2,86 +2,48 @@ Disclaimer: This app has been 100% AI made, including documentation and all the 
 
 <div align="center">
 
-# 🎮 OmniAchievements
-### The Definitive Self-Hosted Cross-Platform Game & Achievement Hub
+# 🎮 OmniAchievements v1.0.0
+### The Definitive Self-Hosted Cross-Platform Game & Achievement Hub — Rebuilt in Rust & Native SwiftUI
 
 [![Docker](https://img.shields.io/badge/Docker-Multi--Arch%20(amd64%20%7C%20arm64)-2496ED?style=for-the-badge&logo=docker&logoColor=white)](docker-compose.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-ghcr.io%2Fsantx1%2Fomniachievements-blue?style=for-the-badge&logo=github)](https://github.com/santx1/OmniAchievements/pkgs/container/omniachievements)
-[![iOS & iPadOS](https://img.shields.io/badge/iOS_&_iPadOS-PWA_%7C_IPA-000000?style=for-the-badge&logo=apple&logoColor=white)](docs/IOS_IPA_BUILD_GUIDE.md)
-[![SteamOS / Decky](https://img.shields.io/badge/SteamOS-Decky_Plugin-1a9fff?style=for-the-badge&logo=steam&logoColor=white)](docs/DECKY_PLUGIN_GUIDE.md)
-[![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](server/)
-[![React 18](https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black)](client/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](client/)
+[![Rust](https://img.shields.io/badge/Rust-Axum_%2B_Leptos_WASM-orange?style=for-the-badge&logo=rust&logoColor=white)](crates/)
+[![SwiftUI](https://img.shields.io/badge/iOS_16%2B-Pure_SwiftUI_IPA-000000?style=for-the-badge&logo=swift&logoColor=white)](ios/)
+[![SteamOS / Decky](https://img.shields.io/badge/SteamOS-Rust_Decky_Plugin-1a9fff?style=for-the-badge&logo=steam&logoColor=white)](decky-plugin/)
 
 <p align="center">
-  A self-hosted, multi-user ecosystem that synchronizes all your games, playtimes, and achievements across <strong>Steam, PlayStation, Xbox, Nintendo Switch, RetroArch/Emulators, Epic Games, and GOG</strong> into a single unified app for <strong>iOS, iPadOS, Web, and SteamOS (Steam Deck & other handhelds)</strong>.
+  A self-hosted, multi-user ecosystem built in <strong>Rust (Axum + SQLx SQLite + Leptos WebAssembly)</strong> and <strong>Native SwiftUI</strong> that synchronizes all your games, playtimes, and achievements across <strong>Steam, PlayStation, Xbox, Nintendo Switch, RetroArch/Emulators, Epic Games, and GOG</strong> across <strong>Web, iOS/iPadOS, and SteamOS (Steam Deck &amp; other handhelds)</strong>.
 </p>
 
 </div>
 
 ---
 
-## 📱 Supported Devices & Operating Systems
+## 📱 Supported Platforms & Clients
 
-| Platform | Recommended Client | Key Capabilities |
+| Platform | Client Stack | Key Capabilities |
 |---|---|---|
-| **Web Browser (PC, Mac, Linux)** | Web Dashboard (`http://server:3001`) | Full desktop layout, master password protection, library management, statistics, profile switching. |
-| **iPhone & iPad** | **PWA** (Add to Home Screen) or **Native IPA** | Full screen, offline IndexedDB sync, Dynamic Island safe-area support, atomic mutation queue. |
-| **Steam Deck & Other Handhelds** *(Steam Deck LCD/OLED, ROG Ally, Legion Go, MSI Claw running SteamOS, Bazzite, ChimeraOS)* | **Decky Loader Plugin** (`OmniAchievements-Decky.zip`) | Quick Access Menu overlay while playing, in-game achievement notifications, links non-Steam titles, 1-click self-updater. |
-| **Home Servers & NAS** *(Ubuntu, Debian, TrueNAS SCALE, Unraid, Synology, Raspberry Pi 4/5, Apple Silicon)* | **Docker Image** (`ghcr.io/santx1/omniachievements:latest`) | Native `amd64` and `arm64` builds, persistent SQLite storage, zero external database setup required. |
+| **Home Servers & NAS** *(Ubuntu, Debian, TrueNAS SCALE, Unraid, Synology, Raspberry Pi 4/5)* | **Rust Server** (`omni-server` via Docker `amd64`/`arm64`) | Single compiled Axum + SQLx binary, drop-in compatible with existing `omniachievements.sqlite` & `config.json`, WAL-safe daily snapshots, ~40 MB container image. |
+| **Web Browser (PC, Mac, Linux)** | **Leptos WebAssembly SPA** (`omni-web`) | 100% Rust WASM + Pure Modern CSS (zero Node.js), OLED dark & crisp light glassmorphic UI, 7 accent colors, EN/ES bilingual i18n, real-time server sync. |
+| **iPhone & iPad (iOS 16.0+)** | **Pure Native SwiftUI IPA** (`OmniAchievements.ipa`) | Zero WebView/Capacitor, native `NavigationSplitView` on iPad, haptic 6-digit PIN pad, full offline-first cache & `NWPathMonitor` atomic sync queue. Compatible with **TrollStore, SideStore, AltStore & Sideloadly**. |
+| **Steam Deck & Other Handhelds** *(Steam Deck LCD/OLED, ROG Ally, Legion Go, MSI Claw, OneXPlayer, Ayaneo running SteamOS, Bazzite, ChimeraOS)* | **Rust Decky Plugin** (`OmniAchievements-Decky.zip`) | Static Rust `omni-decky-backend` worker over stdio JSON-RPC, native **"Your Stuff"** Steam achievements display & full gamepad modal browser, `/proc` auto-detection, 1-click self-updater. |
 
 ---
 
 ## ✨ Key Features
 
-### 🍏 iOS, iPadOS & Web Experience
-- **Progressive Web App (PWA)**: Add to Home Screen in 10 seconds with zero 7-day certificate resigning and instant automatic updates whenever the server updates.
-- **Native Sideloaded IPA**: Standalone `.ipa` binary ready for **SideStore**, **AltStore**, **TrollStore**, or **Sideloadly**.
-- **Web Security Gate**: An immediate Master Password gate blocks unauthorized visitors before any profile or game data is shown.
-
-### 📡 Offline-First Architecture & Cloud Auto-Sync
-- **Local IndexedDB Storage**: Every profile, game, achievement badge, and note is cached locally on client devices.
-- **100% Offline Capable**: Play, unlock achievements, or organize your backlog with zero internet connection while traveling.
-- **Atomic Mutation Queue**: Offline actions are queued locally with optimistic UI updates. When reconnecting to your home server, changes are automatically pushed in an atomic batch and synced cloud snapshots are pulled.
-- **Live Sync Navbar Indicator**: Live pill in top navigation bar (🟢 Synced / 🔄 Syncing... / 🟡 N Queued / ⚪ Offline).
-
-### 🔄 Steam API Synchronization, Family Sharing & Auto 100%
-- **Automatic Library Sync**: Imports owned games, playtime, and unlocked achievements directly using Valve's official Steam Web API.
-- **Steam Family Sharing Multi-Account Sync**: Add family members' Steam IDs in your profile to track both owned and shared family games with full playtime and achievement progress.
-- **Automatic 100% Classification**: Games with all achievements unlocked are automatically classified as `100% Completed` with gold crown badges.
-- **Free Game Blacklist**: Easily delete unwanted free-to-play or test games with a persistent blacklist so they are never re-imported.
-- **100% Steam Account Safety**: Never asks for Steam passwords or Steam Guard codes. Uses read-only Valve public APIs.
-
-### 🎨 Manual Games, Custom Tags & SteamGridDB Artwork
-- **Add Any Game from Any Console**: PlayStation 5/4, Xbox Series/One, Nintendo Switch, RetroArch/Emulators, Epic Games, GOG, or Custom platforms.
-- **Interactive SteamGridDB Artwork Chooser**: Browse and swap between official vertical 600x900 box covers and 1920x620 wide hero banners directly inside any game's detail view.
-- **Customizable Console & Platform Tags**: Create, edit (name, hex color), and delete custom console tags. The library filter bar and game card badges adapt dynamically.
-- **Steam Schema Importer for Non-Steam Games**: Enter any Steam AppID to instantly import official achievements, localized badges, and descriptions for non-Steam console or emulator games.
-
-### 🤖 AI Achievement Architect & Vector Badges
-- **Generative AI Trophy Sets**: Create authentic, structured achievement sets for any retro, console, emulator, or indie game using Google Gemini (`gemini-2.5-flash`) or offline algorithmic fallbacks.
-- **Procedural SVG Vector Badge Generator**: Generates high-res vector badges for locked and unlocked states with glowing halos, tiered geometric crests, and vibrant colors without relying on external image hosts.
-- **Universal `.omniachievements.json` Standard**: Export and import complete achievement sets to share with friends or backup your custom libraries.
-
-### 🕹️ Steam Deck & Handhelds Decky Loader Plugin
-- **In-Game Overlay**: Displays unlocked and locked achievements directly inside the SteamOS Quick Access Menu (QAM) while playing non-Steam titles!
-- **Auto-Detection**: Multi-layer process detection automatically detects running games and links them to your OmniAchievements library.
-- **1-Click Self-Updater**: Update the plugin directly from the SteamOS Quick Access Menu without leaving Gaming Mode or touching a terminal.
-- **Resilient ES Module Bundle**: Pre-compiled standalone bundle with zero external npm dependencies, eliminating webview loader crashes.
-
-### 👨‍👩‍👧‍👦 Multi-User Household Profiles
-- **Independent Profiles**: Separate libraries, playtimes, achievements, and statistics for everyone in your household.
-- **Custom Avatars & 6-Digit PIN**: Choose from minimalist silhouette color palettes or paste any web image URL (Steam, Discord, Gravatar). Protect profiles with an iOS-style numeric keypad PIN.
-- **Theme Accents & Dark Mode**: High-contrast OLED dark mode, responsive light mode, and customizable accent presets (Cyan, Indigo, Emerald, Amber, Crimson, Violet, Rose).
+- **100% Drop-In Upgrade from v0.x**: Directly compatible with existing `./data/omniachievements.sqlite`, `./data/config.json`, bcrypt 6-digit profile PINs, and TrueNAS SCALE Docker Compose setups.
+- **Steam Web API & Family Sharing**: Automatic owned library sync, multi-account Steam Family Sharing tracking, persistent free-game bloat blacklist, official achievement schema importer for non-Steam titles, and automatic 100% Gold Crown classification.
+- **RetroAchievements & SteamGridDB**: Built-in RetroAchievements search & progress sync, plus visual SteamGridDB vertical cover (`600x900`) and wide hero banner (`1920x620`) artwork chooser.
+- **AI Achievement Architect & Vector SVG Badges**: Generate bilingual (EN/ES) achievement packs with Google Gemini 2.5 Flash or the built-in offline curated engine, complete with procedural metallic SVG emblems and portable `.omniachievements.json` import/export.
+- **Native SteamOS "Your Stuff" Achievements**: Non-Steam games display achievements directly inside the native **"Your Stuff"** tab with Steam's glowing blue controller focus ring and full D-pad navigable modal.
+- **Multi-User Household Profiles**: Separate libraries, themes, 7 accent presets, neutral SVG/URL avatars, and 6-digit PIN security.
 
 ---
 
 ## 🚀 Quickstart: Server Deployment (Docker)
 
-OmniAchievements is packaged as a multi-arch container image (**`linux/amd64`** and **`linux/arm64`**) ready to deploy in seconds.
-
-### Method 1: Instant 1-Line Run (Pre-Built Image)
-Run this single command to start the server immediately:
+### Method 1: Instant 1-Line Run
 ```bash
 docker run -d \
   --name omniachievements \
@@ -92,268 +54,85 @@ docker run -d \
   ghcr.io/santx1/omniachievements:latest
 ```
 
----
-
 ### Method 2: Docker Compose (Recommended)
-Create a `docker-compose.yml` file on your server or PC:
-
 ```yaml
 services:
   omniachievements:
     container_name: omniachievements
     image: ghcr.io/santx1/omniachievements:latest
+    pull_policy: always
     restart: unless-stopped
     ports:
       - "3001:3001"
     environment:
-      - NODE_ENV=production
+      - RUST_ENV=production
       - PORT=3001
       - DATA_DIR=/app/data
-      - MASTER_PASSWORD=MySecretPassword123!   # Gateway password (change this!)
-      - STEAM_API_KEY=                        # (Optional) https://steamcommunity.com/dev/apikey
-      - STEAMGRIDDB_API_KEY=                  # (Optional) https://www.steamgriddb.com/profile/preferences/api
-      - GEMINI_API_KEY=                       # (Optional) https://aistudio.google.com/
-      - JWT_SECRET=change_to_a_random_string  # Secret for signing session tokens
+      - MASTER_PASSWORD=MySecretPassword123!
+      - STEAM_API_KEY=
+      - STEAMGRIDDB_API_KEY=
+      - GEMINI_API_KEY=
+      - JWT_SECRET=change_to_a_random_string
     volumes:
       - ./data:/app/data
 ```
-
-Start the container in the background:
 ```bash
 docker compose up -d
 ```
-Open your browser at:
-👉 **`http://localhost:3001`** (or your server's local network IP).
+Open **`http://localhost:3001`** (default Player One PIN: **`000000`**).
+
+### Method 3: TrueNAS SCALE Updates
+Because `pull_policy: always` is set in `docker-compose.yml`, simply click **Edit -> Save** on your Custom App in the TrueNAS SCALE Web UI to pull the latest v1.0.0 Rust image automatically without SSH or touching your dataset!
 
 ---
 
-### Method 3: TrueNAS SCALE Deployment
+## 🕹️ Steam Deck & Other Handhelds (Decky Plugin)
 
-#### 1. Create a Dataset for Persistent Storage
-1. In TrueNAS web UI, navigate to **Datasets**.
-2. Select your pool (e.g. `tank`), click **Add Dataset**, and name it `omniachievements` (path: `/mnt/tank/omniachievements`).
-3. Ensure standard read/write permissions.
+### Installation (uses `sudo` for `homebrew` permissions)
+```bash
+sudo mkdir -p ~/homebrew/plugins/OmniAchievements
+sudo unzip -o OmniAchievements-Decky.zip -d ~/homebrew/plugins/OmniAchievements
+sudo chmod +x ~/homebrew/plugins/OmniAchievements/bin/omni-decky-backend
+sudo chown -R deck:deck ~/homebrew/plugins/OmniAchievements
+sudo systemctl restart plugin_loader.service
+```
 
-#### 2. Install the App
-- **TrueNAS SCALE 24.10+ (Electric Eel / Docker Compose)**:
-  1. Go to **Apps** > **Discover Apps** > **Custom App**.
-  2. Choose **Install via Docker Compose**, name: `omniachievements`.
-  3. Paste the Compose configuration above, replacing `./data` with `/mnt/tank/omniachievements`.
-  4. Click **Save** to launch.
-
-- **TrueNAS SCALE 24.04 and earlier (GUI Form)**:
-  1. Go to **Apps** > **Discover Apps** > **Custom App**.
-  2. Set Name: `omniachievements`.
-  3. Image repository: `ghcr.io/santx1/omniachievements`, Tag: `latest`.
-  4. Port Forwarding: Container `3001` -> Host `3001` (or NodePort `30301`).
-  5. Storage: Add **Host Path Volume**, Host: `/mnt/tank/omniachievements`, Container: `/app/data`.
-  6. Environment variables: Add `MASTER_PASSWORD` with your password.
-  7. Click **Save**.
-
----
-
-### Method 4: Unraid & Synology NAS
-
-- **Unraid**: Go to **Docker** tab > **Add Container** > Name: `omniachievements` > Repository: `ghcr.io/santx1/omniachievements:latest` > Port: `3001:3001` > Volume: `/mnt/user/appdata/omniachievements` to `/app/data` > Add variable `MASTER_PASSWORD`. Click **Apply**.
-- **Synology (Container Manager)**: Go to **Project** > **Create** > Name: `omniachievements` > Choose folder (e.g. `/docker/omniachievements`) > Paste the `docker-compose.yml` above > Click **Done**.
-
----
-
-## ⚙️ Environment Variables Reference
-
-| Variable | Description | Default / Example | Required? |
-|---|---|---|---|
-| `MASTER_PASSWORD` | Security gate password. Blocks unauthorized visitors before any profile or data is shown. | `changeme123` | **Yes (Change it!)** |
-| `PORT` | Internal HTTP listening port. | `3001` | No |
-| `DATA_DIR` | Internal directory where SQLite database, backups, and configs are stored. | `/app/data` | No |
-| `STEAM_API_KEY` | Valve Web API key to sync Steam games, playtime, and official achievements. | Free at [Steam Dev](https://steamcommunity.com/dev/apikey) | Optional |
-| `STEAMGRIDDB_API_KEY` | Key to search and choose official vertical covers & hero banners. | Free at [SteamGridDB](https://www.steamgriddb.com/profile/preferences/api) | Optional |
-| `GEMINI_API_KEY` | Google Gemini key to generate custom retro/indie achievements with AI. | Free at [Google AI Studio](https://aistudio.google.com/) | Optional |
-| `JWT_SECRET` | Secret key used to sign session and Decky pairing tokens. | Any random string | Recommended |
-
----
-
-## 🌐 Remote Access & Tunnels (TCP vs UDP)
-
-OmniAchievements is an HTTP/REST application running on port `3001`. All communication (Web dashboard, iOS synchronization, and Decky handheld plugin) operates exclusively over **TCP**. **UDP is not used or needed.**
-
-### Option A: Cloudflare Tunnel (Free & Easiest Remote Access)
-1. Install `cloudflared` on your home server or NAS.
-2. Route a public hostname (e.g. `achievements.yourdomain.com`) to service: **`HTTP`**, URL: **`http://localhost:3001`**.
-3. Cloudflare gives you a free HTTPS certificate with zero open ports on your home router! Your Master Password gate secures public access.
-
-### Option B: Tailscale
-If using Tailscale on your devices and server, simply open:
-`http://<SERVER_TAILSCALE_IP>:3001`
-Tailscale automatically encrypts and routes all TCP traffic seamlessly.
-
-### Option C: Reverse Proxy (Nginx / Caddy)
-- **Caddy**:
-  ```caddy
-  achievements.yourdomain.com {
-      reverse_proxy 127.0.0.1:3001
-  }
-  ```
-- **Nginx**:
-  ```nginx
-  location / {
-      proxy_pass http://127.0.0.1:3001;
-      proxy_http_version 1.1;
-      proxy_set_header Upgrade $http_upgrade;
-      proxy_set_header Connection 'upgrade';
-      proxy_set_header Host $host;
-      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-      proxy_set_header X-Forwarded-Proto $scheme;
-  }
-  ```
-
-### Option D: Router Port Forwarding
-If forwarding ports manually on your router:
-- Port: **`3001`**
-- Protocol: **`TCP`** (UDP can stay closed).
-
----
-
-## 📱 Client Setup Guides
-
-### 1. Web Browser
-Navigate to `http://<YOUR_SERVER_IP>:3001` (or your domain) and enter your Master Password to get started.
-
----
-
-### 2. iPhone & iPad
-
-#### Option A: Progressive Web App (PWA) — Recommended
-1. Open **Safari** on your iPhone or iPad and navigate to `http://<YOUR_SERVER_IP>:3001`.
-2. Tap the **Share** button (box with upward arrow) and select **"Add to Home Screen"**.
-3. Launch from your Home Screen: runs full-screen, offline-capable, and updates automatically whenever the server updates.
-
-#### Option B: Native Sideloaded IPA
-1. Download **`OmniAchievements.ipa`** from [GitHub Releases](https://github.com/santx1/OmniAchievements/releases).
-2. Install via **SideStore**, **AltStore**, **TrollStore**, or **Sideloadly**.
-3. On first launch, expand the **Server Connection** panel, enter your server URL (`http://<YOUR_SERVER_IP>:3001`), and log in.
-
----
-
-### 3. Steam Deck & Other Handhelds (Decky Plugin)
-*(Steam Deck LCD/OLED, Lenovo Legion Go, ASUS ROG Ally, MSI Claw, OneXPlayer, Ayaneo running SteamOS, Bazzite, or ChimeraOS)*
-
-#### Quick Installation:
-1. Download **`OmniAchievements-Decky.zip`** from [GitHub Releases](https://github.com/santx1/OmniAchievements/releases).
-2. Extract the archive into `~/homebrew/plugins/OmniAchievements`:
-   ```bash
-   sudo mkdir -p ~/homebrew/plugins/OmniAchievements
-   sudo unzip -o OmniAchievements-Decky.zip -d ~/homebrew/plugins/OmniAchievements
-   sudo chown -R deck:deck ~/homebrew/plugins/OmniAchievements
-   ```
-3. Restart Decky Loader:
-   ```bash
-   sudo systemctl restart plugin_loader.service
-   ```
-
-#### ⚡ Quick Pairing (Bypasses Virtual Keyboard):
-In the OmniAchievements Web App, go to **Settings > Steam Deck & Handhelds**, click **Generate Token**, and click **"Copy 1-Line Command"**. 
-Run that single command in **Konsole** (or via SSH):
+### 1-Line Quick Pairing
+In OmniAchievements (**Settings > Steam Deck & Handhelds**), generate a pairing token and run the copied 1-line command in Konsole or SSH:
 ```bash
 sudo mkdir -p ~/homebrew/settings/OmniAchievements ~/.config && echo '{"server_url":"http://<YOUR_SERVER_IP>:3001","token":"<YOUR_TOKEN>"}' | sudo tee ~/homebrew/settings/OmniAchievements/config.json ~/.config/omni_achievements_decky.json >/dev/null && sudo systemctl restart plugin_loader.service
 ```
-Your server URL and pairing token are now permanently configured!
 
-#### 🔧 Fixing Permissions If Update Gives "Permission Denied":
-To ensure the plugin self-updater has full write permissions on your handheld:
+### Fixing Self-Updater Permissions (if needed)
 ```bash
 sudo chown -R deck:deck ~/homebrew/plugins/OmniAchievements && sudo chmod -R 755 ~/homebrew/plugins/OmniAchievements
 ```
 
 ---
 
-## 💾 Backups & Data Persistence
+## 🛠️ Local Development (Rust Workspace)
 
-All profiles, custom games, retro achievements, custom tags, and settings are saved inside the container at `/app/data/omniachievements.sqlite`.
+Prerequisites: `rustup` (`wasm32-unknown-unknown` target), `trunk` (`cargo install trunk`), and for iOS builds on macOS: Xcode 15+ & `xcodegen`.
 
-By mapping `-v ./data:/app/data`:
-- Upgrading or deleting the Docker container **never loses your data**.
-- **Backup**:
-  ```bash
-  cp -r ./data /path/to/backup/
-  ```
-- **Restore**: Place `./data` back into your folder and run `docker compose up -d`.
-- **Web Export**: You can also download a complete JSON backup anytime from **Settings > Backups**.
-
----
-
-## 🔄 Updating OmniAchievements
-
-### Updating the Docker Server:
 ```bash
-docker compose pull
-docker compose up -d
-```
-*(Your data in `./data` is completely untouched)*.
+# 1. Build Leptos WASM web frontend (pure CSS, zero Node)
+cd crates/web && trunk build --release && cd ../..
 
-### Updating the Decky Handheld Plugin:
-Open the Quick Access Menu on your Steam Deck or handheld, navigate to OmniAchievements, scroll to **Plugin Self-Updater**, and click **"Update to Latest Now"**!
+# 2. Run the Axum + SQLx Rust server (serves API + built WASM UI on :3001)
+cargo run --release -p omni-server
 
----
-
-## 🏗️ Architecture & Project Structure
-
-```text
-omniachievements/
-├── client/                     # React 18 + TypeScript + Vite + Tailwind + Capacitor (PWA / iOS)
-│   ├── src/
-│   │   ├── api/                # Offline-first transparent REST API client
-│   │   ├── components/
-│   │   │   ├── auth/           # MasterPasswordGate, ProfileSelector, PinPadModal
-│   │   │   ├── games/          # GameCard, GameDetailModal, AddGameModal, LibraryView
-│   │   │   ├── layout/         # Navbar (Sync Status Pill), BottomTabBar, Sidebar
-│   │   │   ├── stats/          # StatisticsView, DonutChart, HallOfFame
-│   │   │   └── settings/       # SettingsView (Profiles, Handhelds, Cloud Sync, Backups)
-│   │   ├── utils/              # offlineStore (IndexedDB), syncEngine (Auto-Sync)
-│   │   └── types/
-│   └── capacitor.config.ts     # Capacitor iOS configuration
-│
-├── server/                     # Node.js + Express + TypeScript + SQLite (better-sqlite3)
-│   ├── src/
-│   │   ├── db/                 # SQLite database initialization & migrations
-│   │   ├── middleware/         # Master password auth & Profile PIN verification
-│   │   ├── services/           # Steam Web API, SteamGridDB, AI Gemini Trophy Engine
-│   │   └── routes/             # REST endpoints (auth, profiles, games, stats, sync, decky)
-│   └── package.json
-│
-├── decky-plugin/               # Steam Deck & Other Handhelds Decky Loader Plugin
-│   ├── plugin.json             # Decky manifest
-│   ├── main.py                 # Python backend with auto-detection & self-updater
-│   └── src/index.tsx           # React UI for SteamOS Quick Access Menu
-│
-├── docker/
-│   ├── Dockerfile              # Multi-arch production container (amd64 / arm64)
-│   └── README.md               # Dedicated container documentation
-├── docker-compose.yml          # Production compose file
-└── docs/                       # Detailed guides
-    ├── SETUP_GUIDE.md          # Server self-hosting & reverse proxy setup
-    ├── STEAM_API_GUIDE.md      # Steam Web API key & account security model
-    ├── IOS_IPA_BUILD_GUIDE.md  # How to compile & sideload the IPA on iOS/iPadOS
-    └── DECKY_PLUGIN_GUIDE.md   # Steam Deck & handhelds Decky plugin guide
+# 3. Build the Rust Decky backend binary
+cargo build --release -p omni-decky-backend
 ```
 
----
-
-## 🏷️ Versioning Scheme (`a.b.c`)
-- **`a`**: Main architecture version (`0` currently)
-- **`b`**: Big feature updates (major integrations, new platforms, sync engines)
-- **`c`**: Minor enhancements and bug fixes
-
----
-
-## 📚 Documentation & Guides
-- [Server Setup & Reverse Proxy Guide](docs/SETUP_GUIDE.md)
-- [Steam Web API, Security & Family Sharing Guide](docs/STEAM_API_GUIDE.md)
-- [iOS / iPadOS IPA Compilation & Sideloading Guide](docs/IOS_IPA_BUILD_GUIDE.md)
-- [Steam Deck & Handhelds Decky Plugin Guide](docs/DECKY_PLUGIN_GUIDE.md)
-- [Docker Hub / GHCR Container Documentation](docker/README.md)
-
----
-
-## 📄 License
-MIT License. Built for the gaming and self-hosting community.
+### Workspace Layout
+```
+├── crates/
+│   ├── shared/         # Shared models, EN/ES i18n, SVG badge & avatar generator
+│   ├── server/         # Axum + Tokio + SQLx SQLite + rustls server
+│   ├── web/            # Leptos 0.7 CSR WebAssembly SPA + Pure Modern CSS
+│   └── decky-backend/  # Static Rust JSON-RPC stdio backend for SteamOS Decky
+├── decky-plugin/       # Thin main.py shim + Steam GamepadUI "Your Stuff" bridge
+├── ios/                # Pure Native SwiftUI iOS 16.0+ / iPadOS app (XcodeGen)
+└── docker/             # Multi-arch zero-Node Rust Dockerfile
+```

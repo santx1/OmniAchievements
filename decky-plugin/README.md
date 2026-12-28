@@ -1,27 +1,17 @@
-# 🏆 OmniAchievements Decky Loader Plugin
+# OmniAchievements — Decky Loader Plugin (v1.0.0 Rust Backend)
 
-Synchronize and display custom achievements on non-Steam games in SteamOS on your **Steam Deck & other handhelds** (Legion Go, ROG Ally, Bazzite, etc.).
+Displays custom, retro, and console achievements natively inside SteamOS GamepadUI under the **"Your Stuff"** tab for non-Steam games on Steam Deck & other handhelds (ROG Ally, Legion Go, MSI Claw, OneXPlayer, Ayaneo running SteamOS, Bazzite, or ChimeraOS).
 
----
+## Architecture
+- **`bin/omni-decky-backend`**: Long-lived static Rust worker binary handling HTTP/rustls requests, config loading, `/proc` running-game detection, and binary-capable 1-click self-updating.
+- **`main.py`**: Minimal Decky Loader Python shim forwarding RPC methods over stdio JSON-RPC.
+- **`dist/index.js`**: SteamOS GamepadUI Quick Access Menu & native **"Your Stuff"** tab injector + modal achievements browser.
 
-## 🚀 Quick Installation
-
-1. Make sure you have [Decky Loader](https://decky.xyz/) installed on your handheld.
-2. In Desktop Mode or via SSH / SMB:
-   - Extract this archive to `~/homebrew/plugins/OmniAchievements`:
-     ```bash
-     sudo mkdir -p ~/homebrew/plugins/OmniAchievements
-     sudo cp -r * ~/homebrew/plugins/OmniAchievements/
-     sudo chown -R deck:deck ~/homebrew/plugins/OmniAchievements
-     ```
-3. Restart Decky:
-   ```bash
-   sudo systemctl restart plugin_loader.service
-   ```
-4. Return to Gaming Mode. Open the Quick Access Menu (••• / Legion button), navigate to the trophy icon 🏆, enter your home server URL, and connect!
-
----
-
-## 🔄 Updating the Plugin
-
-You can update this plugin directly from the **SteamOS Quick Access Menu** under **Plugin Updates** with 1 click!
+## Installation
+```bash
+sudo mkdir -p ~/homebrew/plugins/OmniAchievements
+sudo unzip -o OmniAchievements-Decky.zip -d ~/homebrew/plugins/OmniAchievements
+sudo chmod +x ~/homebrew/plugins/OmniAchievements/bin/omni-decky-backend
+sudo chown -R deck:deck ~/homebrew/plugins/OmniAchievements
+sudo systemctl restart plugin_loader.service
+```

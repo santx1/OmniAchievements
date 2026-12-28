@@ -1,0 +1,13 @@
+pub mod achievements;
+pub mod ai;
+pub mod auth;
+pub mod backup;
+pub mod decky;
+pub mod games;
+pub mod platforms;
+pub mod profiles;
+pub mod retro;
+pub mod stats;
+pub mod steam;
+pub mod steamgriddb;
+pub mod sync;

@@ -1,4 +1,4 @@
-name: Build Releases (iOS IPA & Decky Plugin)
+name: Build Releases (SwiftUI iOS IPA & Rust Decky Plugin)
 
 on:
   push:
@@ -13,87 +13,42 @@ env:
   CI: true
 
 jobs:
-  build-release:
-    name: Compile iOS IPA & Decky Plugin
-    runs-on: macos-latest
+  build-decky:
+    name: Build Decky Plugin (Rust Musl Binary + GamepadUI)
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Setup Node.js
+      - name: Install Rust & musl-tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y musl-tools zip
+          rustup target add x86_64-unknown-linux-musl
+
+      - name: Compile Static Rust Decky Backend Binary
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+        run: |
+          cargo build --release -p omni-decky-backend --target x86_64-unknown-linux-musl
+          mkdir -p decky-plugin/bin
+          cp target/x86_64-unknown-linux-musl/release/omni-decky-backend decky-plugin/bin/omni-decky-backend
+          chmod +x decky-plugin/bin/omni-decky-backend
+          ls -lh decky-plugin/bin/omni-decky-backend
+
+      - name: Setup Node.js for Decky GamepadUI Bundle
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
-          cache-dependency-path: client/package.json
 
-      - name: Install Client Dependencies
-        run: |
-          cd client
-          npm install
-
-      - name: Build Web Application
-        run: |
-          cd client
-          npm run build
-
-      - name: Sync Capacitor iOS Project
-        run: |
-          cd client
-          npx cap telemetry off || true
-          npx cap sync ios
-
-      - name: Install CocoaPods
-        run: |
-          cd client/ios/App
-          pod install --repo-update || pod install
-
-      - name: Build iOS App with Xcodebuild
-        run: |
-          cd client/ios/App
-          xcodebuild -workspace App.xcworkspace \
-                     -scheme App \
-                     -configuration Release \
-                     -sdk iphoneos \
-                     -derivedDataPath ./build-output \
-                     CODE_SIGNING_ALLOWED=NO \
-                     CODE_SIGNING_REQUIRED=NO \
-                     CODE_SIGN_IDENTITY="" \
-                     clean build
-
-      - name: Package Unsigned Sideloadable IPA
-        run: |
-          cd client/ios/App
-          rm -rf Payload OmniAchievements.ipa
-          mkdir -p Payload
-          cp -R ./build-output/Build/Products/Release-iphoneos/App.app Payload/
-          chmod -R 755 Payload
-          # -y preserves symbolic links in frameworks, preventing "Bad message" extraction errors
-          zip -qry -9 OmniAchievements.ipa Payload
-          # Verify integrity
-          unzip -t OmniAchievements.ipa
-          ls -lh OmniAchievements.ipa
-
-      - name: Build & Package Decky Loader Plugin
+      - name: Build & Package Decky Loader Plugin Zip
         run: |
           cd decky-plugin
           npm install
           npm run build
           rm -f OmniAchievements-Decky.zip
-          zip -r OmniAchievements-Decky.zip plugin.json package.json main.py dist index.js README.md
+          zip -r OmniAchievements-Decky.zip plugin.json package.json main.py dist index.js bin/omni-decky-backend README.md
           unzip -t OmniAchievements-Decky.zip
           ls -lh OmniAchievements-Decky.zip
-
-      - name: Upload IPA Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: OmniAchievements-iOS-IPA
-          path: client/ios/App/OmniAchievements.ipa
-          if-no-files-found: error
-          retention-days: 30
-          compression-level: 0
 
       - name: Upload Decky Plugin Artifact
         uses: actions/upload-artifact@v4
@@ -104,48 +59,112 @@ jobs:
           retention-days: 30
           compression-level: 0
 
+  build-ios:
+    name: Compile Pure SwiftUI iOS IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project from ios/project.yml
+        run: |
+          cd ios
+          xcodegen generate
+
+      - name: Build Native SwiftUI iOS App (iOS 16.0+)
+        run: |
+          cd ios
+          xcodebuild -project OmniAchievements.xcodeproj \
+                     -scheme OmniAchievements \
+                     -configuration Release \
+                     -sdk iphoneos \
+                     -derivedDataPath ./build-output \
+                     CODE_SIGNING_ALLOWED=NO \
+                     CODE_SIGNING_REQUIRED=NO \
+                     CODE_SIGN_IDENTITY="" \
+                     clean build
+
+      - name: Package Unsigned Sideloadable IPA
+        run: |
+          cd ios
+          rm -rf Payload OmniAchievements.ipa
+          mkdir -p Payload
+          cp -R ./build-output/Build/Products/Release-iphoneos/OmniAchievements.app Payload/
+          chmod -R 755 Payload
+          zip -qry -9 OmniAchievements.ipa Payload
+          unzip -t OmniAchievements.ipa
+          ls -lh OmniAchievements.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OmniAchievements-iOS-IPA
+          path: ios/OmniAchievements.ipa
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  publish-release:
+    name: Publish GitHub Release with Changelog
+    needs: [build-decky, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code (full history for changelog)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download IPA Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: OmniAchievements-iOS-IPA
+          path: release-assets
+
+      - name: Download Decky Plugin Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: OmniAchievements-Decky-Plugin
+          path: release-assets
+
       - name: Publish Release Packages to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Determine version tag from git ref or VERSION file
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
             VERSION="${TAG#v}"
           else
             VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]')
-            if [ -z "$VERSION" ]; then
-              VERSION="0.1.0"
-            fi
+            if [ -z "$VERSION" ]; then VERSION="1.0.0"; fi
             TAG="v$VERSION"
           fi
           echo "Target Release Version: $VERSION (Tag: $TAG)"
 
-          IPA_PATH="client/ios/App/OmniAchievements.ipa"
-          DECKY_PATH="decky-plugin/OmniAchievements-Decky.zip"
-
+          IPA_PATH="release-assets/OmniAchievements.ipa"
+          DECKY_PATH="release-assets/OmniAchievements-Decky.zip"
           RELEASE_TITLE="OmniAchievements v$VERSION"
-          
-          # Write clean release notes
-          echo "### 📦 Release Downloads" > release_notes.md
-          echo "- 🍏 **\`OmniAchievements.ipa\`**: Native iOS & iPadOS application package. Ready to install with **SideStore**, **AltStore**, **TrollStore**, or **Sideloadly**. *(Do NOT uncompress this file)*" >> release_notes.md
-          echo "- 🕹️ **\`OmniAchievements-Decky.zip\`**: SteamOS / Decky Loader plugin for Steam Deck & other handhelds. Extract into \`~/homebrew/plugins/OmniAchievements\` and restart Decky. Supports 1-click in-Decky self-updating!" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "---" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "### 🏷️ Version Scheme (a.b.c)" >> release_notes.md
-          echo "- **\`a\`**: Main architecture version (current: \`0\`)" >> release_notes.md
-          echo "- **\`b\`**: Major feature updates" >> release_notes.md
-          echo "- **\`c\`**: Minor improvements and bug fixes" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "---" >> release_notes.md
-          echo "" >> release_notes.md
-          echo "### 📝 What's Changed in this Release" >> release_notes.md
 
-          # Ensure all tags are fetched for changelog comparison
+          {
+            echo "### 📦 Release Downloads"
+            echo "- 🍏 **\`OmniAchievements.ipa\`**: Pure Native SwiftUI iOS 16+ & iPadOS application package (offline-first, haptic PIN pad, zero Capacitor/WebView). Ready to install with **TrollStore**, **SideStore**, **AltStore**, or **Sideloadly**. *(Do NOT uncompress this file)*"
+            echo "- 🕹️ **\`OmniAchievements-Decky.zip\`**: SteamOS / Decky Loader plugin for Steam Deck & other handhelds, powered by a static Rust backend binary + native \"Your Stuff\" achievements view. Extract with \`sudo\` into \`~/homebrew/plugins/OmniAchievements\` and restart Decky."
+            echo ""
+            echo "---"
+            echo ""
+            echo "### 🏷️ Version Scheme (a.b.c)"
+            echo "- **\`a\`**: Main architecture version (current: \`1\` — Rust + Leptos + Native SwiftUI)"
+            echo "- **\`b\`**: Major feature updates"
+            echo "- **\`c\`**: Minor improvements and bug fixes"
+            echo ""
+            echo "---"
+            echo ""
+            echo "### 📝 What's Changed in this Release"
+          } > release_notes.md
+
           git fetch --tags --force 2>/dev/null || true
-
-          # Find previous tag (prior to current tag)
           PREV_TAG=$(git tag -l --sort=-v:refname "v*" | grep -v "^${TAG}$" | head -n 1 || true)
           if [ -n "$PREV_TAG" ]; then
             echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${PREV_TAG}...${TAG}" >> release_notes.md
@@ -158,19 +177,10 @@ jobs:
           fi
           echo "" >> release_notes.md
 
-          # 1. Clean up legacy 'latest' pseudo-release and tag if present
-          if gh release view "latest" >/dev/null 2>&1; then
-            echo "Deleting legacy 'latest' pseudo-release to keep only numbered releases..."
-            gh release delete "latest" -y --cleanup-tag || true
-          fi
-
-          # 2. Publish or update the numbered release (e.g. v0.2.0) with GitHub's 'Latest' badge
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists. Uploading updated packages and marking as Latest..."
             gh release upload "$TAG" "$IPA_PATH" "$DECKY_PATH" --clobber
             gh release edit "$TAG" --title "$RELEASE_TITLE" --notes-file release_notes.md --latest
           else
-            echo "Creating new numbered release $TAG with Latest tag..."
             gh release create "$TAG" "$IPA_PATH" "$DECKY_PATH" \
               --title "$RELEASE_TITLE" \
               --notes-file release_notes.md \
