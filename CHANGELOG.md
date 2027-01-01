@@ -10,6 +10,13 @@ and this project adheres to the **`a.b.c`** versioning scheme:
 
 ---
 
+## [1.0.1] - 2027-01-01
+
+### Fixed
+- **SwiftUI iOS Build (`MainTabView.swift`)**: Fixed `List(selection:)` binding on iPadOS `NavigationSplitView` to use `Binding<MainSection?>` as required by iOS SwiftUI SDK.
+
+---
+
 ## [1.0.0] - 2026-12-28
 
 ### Architecture Remake (100% Rust Server/Web/Decky Backend + Native SwiftUI iOS)

@@ -22,7 +22,10 @@ struct MainTabView: View {
             if sizeClass == .regular {
                 // iPadOS native NavigationSplitView Sidebar
                 NavigationSplitView {
-                    List(selection: $selection) {
+                    List(selection: Binding<MainSection?>(
+                        get: { selection },
+                        set: { if let value = $0 { selection = value } }
+                    )) {
                         Section("OmniAchievements") {
                             Label(appState.t("Library", es: "Biblioteca"), systemImage: "gamecontroller.fill")
                                 .tag(MainSection.library)
