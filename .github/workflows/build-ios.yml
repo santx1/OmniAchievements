@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    paths-ignore:
+      - 'apps.json'
   workflow_dispatch:
 
 permissions:
@@ -185,4 +187,62 @@ jobs:
               --title "$RELEASE_TITLE" \
               --notes-file release_notes.md \
               --latest
+          fi
+
+      - name: Auto-Update AltStore / SideStore / LiveContainer Source (apps.json)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+          else
+            VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]')
+            if [ -z "$VERSION" ]; then VERSION="1.0.0"; fi
+            TAG="v$VERSION"
+          fi
+          IPA_SIZE=$(stat -c%s "release-assets/OmniAchievements.ipa")
+          RELEASE_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/OmniAchievements.ipa"
+          DESC=$(git log -1 --pretty=%s | tr -d '\n')
+
+          git checkout main
+          git pull --rebase origin main || true
+
+          python3 - "$VERSION" "$RELEASE_DATE" "$DOWNLOAD_URL" "$IPA_SIZE" "$DESC" <<'PYEOF'
+          import json, sys, os
+          ver, dt, url, size, desc = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
+          path = "apps.json"
+          if not os.path.exists(path):
+              sys.exit(0)
+          with open(path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+          app = data["apps"][0]
+          app["version"] = ver
+          app["versionDate"] = dt
+          app["versionDescription"] = desc
+          app["downloadURL"] = url
+          app["size"] = size
+          versions = [v for v in app.get("versions", []) if v.get("version") != ver]
+          versions.insert(0, {
+              "version": ver,
+              "buildVersion": "1",
+              "date": dt,
+              "localizedDescription": desc,
+              "downloadURL": url,
+              "size": size,
+              "minOSVersion": "16.0"
+          })
+          app["versions"] = versions[:15]
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          PYEOF
+
+          if ! git diff --quiet apps.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps.json
+            git commit -m "chore(ios): update LiveContainer/AltStore apps.json to v${VERSION} [skip ci]"
+            git push origin main
           fi

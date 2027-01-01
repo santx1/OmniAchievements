@@ -1,0 +1,40 @@
+{
+  "name": "OmniAchievements",
+  "identifier": "com.omniachievements.source",
+  "subtitle": "Self-hosted cross-platform game library & trophy tracker",
+  "description": "Official release source for OmniAchievements (Pure Native SwiftUI iOS 16+ app) for LiveContainer, SideStore, AltStore, Feather, and TrollApps.",
+  "iconURL": "https://raw.githubusercontent.com/santx1/OmniAchievements/main/crates/web/public/icon.png",
+  "website": "https://github.com/santx1/OmniAchievements",
+  "tintColor": "#6366f1",
+  "sourceURL": "https://raw.githubusercontent.com/santx1/OmniAchievements/main/apps.json",
+  "apps": [
+    {
+      "name": "OmniAchievements",
+      "bundleIdentifier": "com.omniachievements.app",
+      "developerName": "santx1",
+      "subtitle": "Cross-platform game library & achievements tracker",
+      "localizedDescription": "Pure native SwiftUI iOS 16+ client for your self-hosted OmniAchievements Rust server. Track Steam, RetroAchievements, and custom games offline-first with automatic sync, AI Achievement Architect, Console Showcase UI, System/Light/Dark themes, and Trophy Unlocked celebrations.",
+      "iconURL": "https://raw.githubusercontent.com/santx1/OmniAchievements/main/crates/web/public/icon.png",
+      "tintColor": "#6366f1",
+      "category": "utilities",
+      "version": "1.1.0",
+      "versionDate": "2026-04-16T00:00:00Z",
+      "versionDescription": "Console Showcase UI overhaul, Sync with System & Bright mode, fixed GameDetailView horizontal clipping, Gaming Summary Banner, Trophy Unlocked notifications & 100% confetti burst.",
+      "downloadURL": "https://github.com/santx1/OmniAchievements/releases/download/v1.1.0/OmniAchievements.ipa",
+      "size": 1125626,
+      "minOSVersion": "16.0",
+      "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "1",
+          "date": "2026-04-16T00:00:00Z",
+          "localizedDescription": "Console Showcase UI overhaul, Sync with System & Bright mode, fixed GameDetailView horizontal clipping, Gaming Summary Banner, Trophy Unlocked notifications & 100% confetti burst.",
+          "downloadURL": "https://github.com/santx1/OmniAchievements/releases/download/v1.1.0/OmniAchievements.ipa",
+          "size": 1125626,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
