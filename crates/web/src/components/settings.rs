@@ -268,16 +268,26 @@ pub fn SettingsView() -> impl IntoView {
                             </div>
 
                             <div class="field">
-                                <label class="label">"Theme Mode"</label>
-                                <div class="flex gap-2">
-                                    <button type="button" class=move || if prof_theme.get() == "dark" { "btn btn-primary btn-sm" } else { "btn btn-sm" } on:click=move |_| {
-                                        prof_theme.set("dark".into());
-                                        apply_dom_theme("dark", &prof_accent.get_untracked());
-                                    }>"OLED Dark"</button>
+                                <label class="label">{move || if ctx.lang.get() == "es" { "Apariencia / Tema" } else { "Appearance / Theme" }}</label>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" class=move || if prof_theme.get() == "system" { "btn btn-primary btn-sm" } else { "btn btn-sm" } on:click=move |_| {
+                                        prof_theme.set("system".into());
+                                        ctx.theme.set("system".into());
+                                        apply_dom_theme("system", &prof_accent.get_untracked());
+                                        save_profile(json!({ "theme": "system" }));
+                                    }>{move || if ctx.lang.get() == "es" { "Sistema" } else { "Sync with System" }}</button>
                                     <button type="button" class=move || if prof_theme.get() == "light" { "btn btn-primary btn-sm" } else { "btn btn-sm" } on:click=move |_| {
                                         prof_theme.set("light".into());
+                                        ctx.theme.set("light".into());
                                         apply_dom_theme("light", &prof_accent.get_untracked());
-                                    }>"Crisp Light"</button>
+                                        save_profile(json!({ "theme": "light" }));
+                                    }>{move || if ctx.lang.get() == "es" { "Claro" } else { "Bright / Light" }}</button>
+                                    <button type="button" class=move || if prof_theme.get() == "dark" { "btn btn-primary btn-sm" } else { "btn btn-sm" } on:click=move |_| {
+                                        prof_theme.set("dark".into());
+                                        ctx.theme.set("dark".into());
+                                        apply_dom_theme("dark", &prof_accent.get_untracked());
+                                        save_profile(json!({ "theme": "dark" }));
+                                    }>{move || if ctx.lang.get() == "es" { "Oscuro OLED" } else { "OLED Dark" }}</button>
                                 </div>
                             </div>
 

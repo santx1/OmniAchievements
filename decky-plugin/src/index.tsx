@@ -144,7 +144,7 @@ const Content: FC<{ serverApi?: any }> = ({ serverApi }) => {
   const [isLoading, setIsLoading] = useState(false);
 
   // Self-Updater state
-  const [currentVersion, setCurrentVersion] = useState("1.0.1");
+  const [currentVersion, setCurrentVersion] = useState("1.1.0");
   const [latestVersion, setLatestVersion] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateSource, setUpdateSource] = useState<"auto" | "server" | "github">("auto");

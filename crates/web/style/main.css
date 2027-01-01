@@ -916,3 +916,171 @@ img { display: block; max-width: 100%; }
   border-radius: var(--radius);
   color: var(--text-muted);
 }
+
+/* =========================================================
+   v1.1.0 Console / Gaming Showcase Decorations & Light Polish
+   ========================================================= */
+
+html.light body {
+  background-image:
+    radial-gradient(circle at 12% -5%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 45%),
+    radial-gradient(circle at 88% 5%, rgba(6, 182, 212, 0.10), transparent 42%);
+}
+
+/* Gaming Summary Showcase Banner */
+.summary-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.15rem 1.35rem;
+  margin-bottom: 1.35rem;
+  border-radius: 20px;
+  background: var(--card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: 0 14px 36px -14px color-mix(in srgb, var(--accent) 35%, rgba(0, 0, 0, 0.35));
+}
+
+.summary-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.summary-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+  box-shadow: 0 6px 18px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+  flex-shrink: 0;
+}
+
+.summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+/* SVG Circular Trophy Progress Ring */
+.ring-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ring-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+/* Enhanced Showcase Cover Cards */
+.cover-box::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 45%;
+  background: linear-gradient(180deg, transparent, rgba(2, 6, 23, 0.62));
+  pointer-events: none;
+}
+
+.game-card.is-100 {
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  box-shadow: 0 0 28px -6px rgba(234, 179, 8, 0.42);
+}
+
+/* PlayStation / Steam-style Sliding Trophy Unlocked Banner */
+.trophy-banner {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 290px;
+  max-width: min(92vw, 440px);
+  padding: 0.75rem 1.1rem;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1.5px solid var(--accent);
+  box-shadow: 0 18px 44px -10px rgba(0, 0, 0, 0.55);
+  animation: trophyPop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.trophy-banner.platinum {
+  border-color: #facc15;
+  box-shadow: 0 18px 48px -8px rgba(234, 179, 8, 0.45);
+}
+.trophy-banner-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), #06b6d4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  color: #fff;
+}
+.trophy-banner.platinum .trophy-banner-badge {
+  background: linear-gradient(135deg, #fde047, #ca8a04);
+  color: #0b0f19;
+}
+.trophy-banner-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.trophy-kicker {
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.trophy-banner.platinum .trophy-kicker { color: #eab308; }
+
+@keyframes trophyPop {
+  from { opacity: 0; transform: translate(-50%, -22px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Celebratory 100% Confetti Overlay */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  pointer-events: none;
+  overflow: hidden;
+}
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 9px;
+  height: 16px;
+  border-radius: 2px;
+  animation: confettiFall 2.2s ease-out forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+}

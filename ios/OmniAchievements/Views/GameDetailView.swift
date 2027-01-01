@@ -3,6 +3,7 @@ import SwiftUI
 struct GameDetailView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.dismiss) var dismiss
+    @Environment(\.colorScheme) var scheme
 
     @State var game: Game
     @State private var achievements: [Achievement] = []
@@ -43,6 +44,10 @@ struct GameDetailView: View {
     @State private var artGrids: [SteamGridItem] = []
     @State private var artHeroes: [SteamGridItem] = []
 
+    private var cardBg: Color {
+        scheme == .dark ? Color(hex: "#131b2e").opacity(0.92) : Color.white
+    }
+
     private var filteredAchievements: [Achievement] {
         switch achFilter {
         case "unlocked": return achievements.filter { $0.isUnlockedBool }
@@ -51,28 +56,60 @@ struct GameDetailView: View {
         }
     }
 
+    private var completionRatio: Double {
+        guard game.total_achievements > 0 else { return 0 }
+        return Double(game.unlocked_achievements) / Double(game.total_achievements)
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                heroHeader
+        ZStack {
+            AmbientShowcaseBackground()
 
-                Picker("Section", selection: $selectedTab) {
-                    Text(appState.t("Achievements", es: "Logros")).tag(0)
-                    Text(appState.t("Overview", es: "Resumen")).tag(1)
-                    Text(appState.t("Artwork", es: "Portadas")).tag(2)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
+            ScrollView {
+                VStack(spacing: 16) {
+                    heroHeader
 
-                if selectedTab == 0 {
-                    achievementsSection
-                } else if selectedTab == 1 {
-                    overviewSection
-                } else {
-                    artworkSection
+                    // Floating quick stats strip
+                    HStack(spacing: 10) {
+                        statChip(
+                            icon: "clock.fill",
+                            text: "\(String(format: "%.1f", game.playtimeHours)) hrs",
+                            color: .cyan
+                        )
+                        statChip(
+                            icon: "trophy.fill",
+                            text: "\(game.unlocked_achievements)/\(game.total_achievements)",
+                            color: game.isCompleted100 ? Color(hex: "#eab308") : appState.accentColor
+                        )
+                        if let rating = game.user_rating, rating > 0 {
+                            statChip(
+                                icon: "star.fill",
+                                text: String(format: "%.1f", rating),
+                                color: .orange
+                            )
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+
+                    Picker("Section", selection: $selectedTab) {
+                        Text(appState.t("Achievements", es: "Logros")).tag(0)
+                        Text(appState.t("Overview", es: "Resumen")).tag(1)
+                        Text(appState.t("Artwork", es: "Portadas")).tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+
+                    if selectedTab == 0 {
+                        achievementsSection
+                    } else if selectedTab == 1 {
+                        overviewSection
+                    } else {
+                        artworkSection
+                    }
                 }
+                .padding(.bottom, 36)
             }
-            .padding(.bottom, 32)
         }
         .navigationTitle(game.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -90,240 +127,402 @@ struct GameDetailView: View {
         .sheet(isPresented: $showRetroSheet) { retroSheet }
     }
 
+    private func statChip(icon: String, text: String, color: Color) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).foregroundStyle(color)
+            Text(text).fontWeight(.semibold)
+        }
+        .font(.caption)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .background(cardBg, in: Capsule())
+        .overlay(Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1))
+    }
+
+    /// Strictly width-bounded full-bleed cinematic hero (fixes horizontal clipping in ScrollView!).
     private var heroHeader: some View {
         ZStack(alignment: .bottomLeading) {
-            if let hero = (game.hero_image?.isEmpty == false ? game.hero_image : game.banner_image),
-               let url = URL(string: hero) {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    Color(.systemGray5)
+            // Color.clear locks layout width to the ScrollView's viewport width so scaledToFill never expands VStack!
+            Color.clear
+                .frame(height: 230)
+                .overlay {
+                    GeometryReader { geo in
+                        if let hero = (game.hero_image?.isEmpty == false ? game.hero_image : game.banner_image),
+                           let url = URL(string: hero) {
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let image):
+                                    image
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: geo.size.width, height: geo.size.height)
+                                        .clipped()
+                                default:
+                                    heroFallbackGradient
+                                }
+                            }
+                        } else {
+                            heroFallbackGradient
+                        }
+                    }
                 }
-                .frame(height: 190)
                 .clipped()
-            } else {
-                LinearGradient(colors: [appState.accentColor.opacity(0.4), Color(.systemBackground)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 170)
-            }
 
-            LinearGradient(colors: [.clear, Color.black.opacity(0.85)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(
+                colors: [
+                    Color.black.opacity(0.15),
+                    Color.black.opacity(0.55),
+                    Color.black.opacity(0.92)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
 
-            HStack(alignment: .bottom, spacing: 12) {
-                if let cov = game.cover_image, let url = URL(string: cov) {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Color.gray.opacity(0.3) }
-                    .frame(width: 68, height: 102)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.white.opacity(0.25), lineWidth: 1))
+            HStack(alignment: .bottom, spacing: 14) {
+                if let cov = game.cover_image, !cov.isEmpty, let url = URL(string: cov) {
+                    Color.clear
+                        .frame(width: 76, height: 112)
+                        .overlay {
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let img): img.resizable().scaledToFill()
+                                default: Color.gray.opacity(0.3)
+                                }
+                            }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(game.isCompleted100 ? Color(hex: "#facc15") : Color.white.opacity(0.3), lineWidth: game.isCompleted100 ? 2 : 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.55), radius: 10, y: 4)
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         Text(game.platform.uppercased())
-                            .font(.caption2.bold())
-                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .font(.caption2.weight(.heavy))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
                             .background(.ultraThinMaterial, in: Capsule())
+                            .foregroundStyle(.white)
+
                         if game.isCompleted100 {
                             Label("100%", systemImage: "crown.fill")
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Color.yellow, in: Capsule())
+                                .font(.caption2.weight(.heavy))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    LinearGradient(colors: [Color(hex: "#fde047"), Color(hex: "#eab308")], startPoint: .leading, endPoint: .trailing),
+                                    in: Capsule()
+                                )
                                 .foregroundStyle(.black)
                         }
                     }
+
                     Text(game.title)
-                        .font(.title3.bold())
+                        .font(.title3.weight(.heavy))
                         .foregroundStyle(.white)
                         .lineLimit(2)
-
-                    HStack(spacing: 10) {
-                        ProgressView(value: Double(game.unlocked_achievements), total: Double(max(1, game.total_achievements)))
-                            .tint(game.isCompleted100 ? .yellow : appState.accentColor)
-                            .frame(maxWidth: 160)
-                        Text("\(game.unlocked_achievements)/\(game.total_achievements) (\(game.completionPercent)%)")
-                            .font(.caption.bold())
-                            .foregroundStyle(.white.opacity(0.9))
-                    }
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                CircularProgressRing(
+                    progress: completionRatio,
+                    isPlatinum: game.isCompleted100,
+                    accent: appState.accentColor,
+                    size: 54,
+                    lineWidth: 5
+                )
+                .environment(\.colorScheme, .dark)
             }
-            .padding()
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var heroFallbackGradient: some View {
+        LinearGradient(
+            colors: [appState.accentColor.opacity(0.65), Color(hex: "#0f172a")],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
     }
 
     private var achievementsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    Button { showAiSheet = true } label: {
-                        Label("AI Architect", systemImage: "sparkles")
-                    }.buttonStyle(.borderedProminent).controlSize(.small)
+            // Clean non-overflowing action bar (AI Architect pill + native Tools Menu)
+            HStack(spacing: 10) {
+                Button {
+                    showAiSheet = true
+                } label: {
+                    Label(appState.t("AI Architect", es: "Arquitecto IA"), systemImage: "sparkles")
+                        .font(.subheadline.weight(.bold))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(
+                            LinearGradient(colors: [appState.accentColor, .cyan], startPoint: .leading, endPoint: .trailing),
+                            in: Capsule()
+                        )
+                        .foregroundStyle(.white)
+                        .shadow(color: appState.accentColor.opacity(0.35), radius: 8, y: 3)
+                }
+                .buttonStyle(.plain)
 
+                Spacer()
+
+                Menu {
                     Button { showAddAch = true } label: {
-                        Label("Add", systemImage: "plus")
-                    }.buttonStyle(.bordered).controlSize(.small)
-
+                        Label(appState.t("Add Custom Achievement", es: "Añadir Logro Personalizado"), systemImage: "plus.circle")
+                    }
                     Button { showSteamImport = true } label: {
-                        Label("Steam Schema", systemImage: "square.and.arrow.down")
-                    }.buttonStyle(.bordered).controlSize(.small)
-
+                        Label(appState.t("Import Steam Schema", es: "Importar de Steam (AppID)"), systemImage: "square.and.arrow.down")
+                    }
                     Button { showRetroSheet = true } label: {
                         Label("RetroAchievements", systemImage: "dpad.fill")
-                    }.buttonStyle(.bordered).controlSize(.small)
+                    }
+                } label: {
+                    Label(appState.t("Manage", es: "Añadir / Importar"), systemImage: "plus.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 9)
+                        .background(cardBg, in: Capsule())
+                        .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
                 }
-                .padding(.horizontal)
             }
+            .padding(.horizontal, 16)
 
-            HStack(spacing: 8) {
-                ForEach([("all", "All (\(achievements.count))"), ("unlocked", "Unlocked"), ("locked", "Locked")], id: \.0) { item in
-                    Button(item.1) { achFilter = item.0 }
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(achFilter == item.0 ? appState.accentColor : Color(.secondarySystemBackground), in: Capsule())
-                        .foregroundStyle(achFilter == item.0 ? .white : .primary)
+            // Localized filter pills
+            let unlockedCount = achievements.filter { $0.isUnlockedBool }.count
+            let lockedCount = achievements.count - unlockedCount
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    achFilterPill("all", appState.t("All", es: "Todos") + " (\(achievements.count))")
+                    achFilterPill("unlocked", appState.t("Unlocked", es: "Desbloqueados") + " (\(unlockedCount))")
+                    achFilterPill("locked", appState.t("Locked", es: "Bloqueados") + " (\(lockedCount))")
                 }
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal)
 
             if filteredAchievements.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "trophy").font(.largeTitle).foregroundStyle(.secondary)
-                    Text("No achievements yet").font(.headline)
-                    Text("Tap AI Architect, Steam Schema, RetroAchievements, or Add.")
-                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                VStack(spacing: 10) {
+                    Image(systemName: "trophy.fill")
+                        .font(.system(size: 38))
+                        .foregroundStyle(appState.accentColor.opacity(0.6))
+                    Text(appState.t("No achievements here yet", es: "Aún no hay logros aquí"))
+                        .font(.headline)
+                    Text(appState.t("Use AI Architect or tap Manage to import from Steam or RetroAchievements.", es: "Usa Arquitecto IA o pulsa Añadir / Importar para traer logros de Steam o RetroAchievements."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(32)
+                .background(cardBg, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, 16)
             } else {
                 LazyVStack(spacing: 10) {
                     ForEach(filteredAchievements) { ach in
-                        HStack(spacing: 12) {
-                            achievementIcon(ach)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(ach.localizedTitle(lang: appState.lang))
-                                    .font(.subheadline.bold())
-                                let desc = ach.localizedDescription(lang: appState.lang)
-                                if !desc.isEmpty {
-                                    Text(desc)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(3)
-                                }
-                            }
-
-                            Spacer()
-
-                            Button {
-                                Task { await toggleAchievement(ach) }
-                            } label: {
-                                Image(systemName: ach.isUnlockedBool ? "checkmark.circle.fill" : "circle")
-                                    .font(.title2)
-                                    .foregroundStyle(ach.isUnlockedBool ? Color.yellow : .secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(12)
-                        .background(
-                            (ach.isUnlockedBool ? appState.accentColor.opacity(0.10) : Color(.secondarySystemBackground)),
-                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        )
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                Task { await deleteAchievement(ach) }
-                            } label: {
-                                Label("Delete Achievement", systemImage: "trash")
-                            }
-                        }
+                        achievementRow(ach)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    private func achFilterPill(_ key: String, _ label: String) -> some View {
+        Button {
+            appState.hapticImpact(.light)
+            achFilter = key
+        } label: {
+            Text(label)
+                .font(.caption.weight(.bold))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 7)
+                .background(achFilter == key ? appState.accentColor : cardBg, in: Capsule())
+                .overlay(Capsule().stroke(achFilter == key ? Color.clear : Color.primary.opacity(0.1), lineWidth: 1))
+                .foregroundStyle(achFilter == key ? .white : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func achievementRow(_ ach: Achievement) -> some View {
+        let unlocked = ach.isUnlockedBool
+        return HStack(spacing: 12) {
+            achievementIcon(ach)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(ach.localizedTitle(lang: appState.lang))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                let desc = ach.localizedDescription(lang: appState.lang)
+                if !desc.isEmpty {
+                    Text(desc)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if unlocked, let dateStr = ach.unlocked_at, dateStr.count >= 10 {
+                    Label(String(dateStr.prefix(10)), systemImage: "checkmark.seal.fill")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color(hex: "#eab308"))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                Task { await toggleAchievement(ach) }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(unlocked ? Color(hex: "#eab308").opacity(0.2) : Color.primary.opacity(0.06))
+                        .frame(width: 38, height: 38)
+                    Image(systemName: unlocked ? "trophy.fill" : "circle")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(unlocked ? Color(hex: "#eab308") : .secondary)
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(unlocked
+                      ? (scheme == .dark ? Color(hex: "#18223a") : Color.white)
+                      : cardBg)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(
+                    unlocked ? appState.accentColor.opacity(0.45) : Color.primary.opacity(0.07),
+                    lineWidth: unlocked ? 1.3 : 1
+                )
+        )
+        .shadow(color: Color.black.opacity(scheme == .dark ? 0.25 : 0.05), radius: 8, y: 3)
+        .contextMenu {
+            Button(role: .destructive) {
+                Task { await deleteAchievement(ach) }
+            } label: {
+                Label(appState.t("Delete Achievement", es: "Eliminar Logro"), systemImage: "trash")
             }
         }
     }
 
     @ViewBuilder
     private func achievementIcon(_ ach: Achievement) -> some View {
-        let iconStr = ach.isUnlockedBool ? (ach.icon_unlocked ?? ach.icon_locked ?? "") : (ach.icon_locked ?? ach.icon_unlocked ?? "")
-        if iconStr.hasPrefix("http"), let url = URL(string: iconStr) {
-            AsyncImage(url: url) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                trophyPlaceholder(unlocked: ach.isUnlockedBool)
+        let unlocked = ach.isUnlockedBool
+        let iconStr = unlocked ? (ach.icon_unlocked ?? ach.icon_locked ?? "") : (ach.icon_locked ?? ach.icon_unlocked ?? "")
+        ZStack {
+            if iconStr.hasPrefix("http"), let url = URL(string: iconStr) {
+                Color.clear
+                    .frame(width: 50, height: 50)
+                    .overlay {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image): image.resizable().scaledToFill()
+                            default: trophyPlaceholder(unlocked: unlocked)
+                            }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .opacity(unlocked ? 1.0 : 0.45)
+            } else {
+                trophyPlaceholder(unlocked: unlocked)
             }
-            .frame(width: 48, height: 48)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .opacity(ach.isUnlockedBool ? 1.0 : 0.45)
-        } else {
-            trophyPlaceholder(unlocked: ach.isUnlockedBool)
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(
+                    unlocked
+                        ? LinearGradient(colors: [Color(hex: "#facc15"), appState.accentColor], startPoint: .topLeading, endPoint: .bottomTrailing)
+                        : LinearGradient(colors: [Color.primary.opacity(0.1), Color.primary.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                    lineWidth: unlocked ? 2 : 1
+                )
+        )
     }
 
     private func trophyPlaceholder(unlocked: Bool) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(unlocked ? appState.accentColor.opacity(0.22) : Color(.tertiarySystemBackground))
             Image(systemName: unlocked ? "trophy.fill" : "lock.fill")
-                .foregroundStyle(unlocked ? Color.yellow : .secondary)
+                .foregroundStyle(unlocked ? Color(hex: "#eab308") : .secondary)
         }
-        .frame(width: 48, height: 48)
+        .frame(width: 50, height: 50)
     }
 
     private var overviewSection: some View {
-        VStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 12) {
+                Text(appState.t("Game Title", es: "Título del Juego")).font(.caption.bold()).foregroundStyle(.secondary)
                 TextField("Title", text: $editTitle)
-                    .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .padding(11).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
 
-                Picker("Platform", selection: $editPlatform) {
-                    ForEach(appState.platforms) { p in Text(p.name).tag(p.id) }
+                HStack {
+                    Text(appState.t("Platform", es: "Plataforma")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Picker("Platform", selection: $editPlatform) {
+                        ForEach(appState.platforms) { p in Text(p.name).tag(p.id) }
+                    }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
 
+                Text(appState.t("Backlog Status", es: "Estado")).font(.caption.bold()).foregroundStyle(.secondary)
                 Picker("Status", selection: $editStatus) {
-                    Text("Backlog (Unplayed)").tag("unplayed")
-                    Text("Playing").tag("playing")
-                    Text("Finished").tag("finished")
-                    Text("100% Completed").tag("completed_100")
+                    Text(appState.t("Backlog", es: "Pendiente")).tag("unplayed")
+                    Text(appState.t("Playing", es: "Jugando")).tag("playing")
+                    Text(appState.t("Finished", es: "Terminado")).tag("finished")
+                    Text("100%").tag("completed_100")
                 }
                 .pickerStyle(.segmented)
 
                 HStack {
-                    Text("Playtime (min)").font(.subheadline)
+                    Text(appState.t("Playtime (minutes)", es: "Tiempo jugado (min)")).font(.subheadline.weight(.semibold))
                     Spacer()
                     TextField("0", text: $editPlaytime)
                         .keyboardType(.numberPad)
                         .multilineTextAlignment(.trailing)
-                        .frame(width: 90)
+                        .frame(width: 96)
                         .padding(8)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 8))
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
                 }
 
-                VStack(alignment: .leading) {
-                    Text("Rating: \(String(format: "%.1f", editRating)) / 10").font(.subheadline)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(appState.t("Rating", es: "Valoración") + ": \(String(format: "%.1f", editRating)) / 10")
+                        .font(.subheadline.weight(.semibold))
                     Slider(value: $editRating, in: 0...10, step: 0.5)
                 }
 
-                VStack(alignment: .leading) {
-                    Text("Personal Notes").font(.subheadline)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(appState.t("Personal Notes", es: "Notas Personales")).font(.subheadline.weight(.semibold))
                     TextEditor(text: $editNotes)
                         .frame(minHeight: 110)
                         .padding(6)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 }
 
                 Button {
                     Task { await saveOverview() }
                 } label: {
-                    Text("Save Changes").fontWeight(.bold).frame(maxWidth: .infinity).padding(.vertical, 10)
+                    Text(appState.t("Save Changes", es: "Guardar Cambios"))
+                        .fontWeight(.bold)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
 
-                HStack {
+                HStack(spacing: 10) {
                     Button(role: .destructive) {
                         Task { await deleteCurrentGame(blacklist: false) }
                     } label: {
-                        Label("Delete Game", systemImage: "trash").frame(maxWidth: .infinity)
+                        Label(appState.t("Delete", es: "Eliminar"), systemImage: "trash").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
 
@@ -331,40 +530,43 @@ struct GameDetailView: View {
                         Button(role: .destructive) {
                             Task { await deleteCurrentGame(blacklist: true) }
                         } label: {
-                            Label("Delete & Blacklist", systemImage: "hand.raised.fill").frame(maxWidth: .infinity)
+                            Label(appState.t("Blacklist", es: "Bloquear"), systemImage: "hand.raised.fill").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
                     }
                 }
             }
-            .padding()
+            .padding(16)
+            .background(cardBg, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            .padding(.horizontal, 16)
         }
     }
 
     private var artworkSection: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(spacing: 10) {
-                TextField("Custom Cover URL (600x900)", text: $editCover)
+                TextField(appState.t("Custom Cover URL (600x900)", es: "URL Portada Vertical (600x900)"), text: $editCover)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                TextField("Custom Hero URL (1920x620)", text: $editHero)
+                    .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                TextField(appState.t("Custom Hero URL (1920x620)", es: "URL Banner Hero (1920x620)"), text: $editHero)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                Button("Save Artwork URLs") {
+                    .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                Button(appState.t("Save Artwork URLs", es: "Guardar Portadas")) {
                     Task { await saveOverview() }
                 }
                 .buttonStyle(.borderedProminent)
             }
-            .padding(.horizontal)
+            .padding(16)
+            .background(cardBg, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 16)
 
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Search SteamGridDB").font(.headline)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(appState.t("Search SteamGridDB", es: "Buscar en SteamGridDB")).font(.headline)
                 HStack {
-                    TextField("Search title...", text: $artQuery)
-                        .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                    Button("Search") {
+                    TextField(appState.t("Search title...", es: "Buscar título..."), text: $artQuery)
+                        .padding(10).background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    Button(appState.t("Search", es: "Buscar")) {
                         Task {
                             if let res = try? await APIClient.shared.searchSteamGridDB(query: artQuery) {
                                 artGames = Array(res.prefix(6))
@@ -387,56 +589,64 @@ struct GameDetailView: View {
                 }
 
                 if !artGrids.isEmpty {
-                    Text("Vertical Covers (Tap to Apply)").font(.subheadline.bold())
+                    Text(appState.t("Vertical Covers (Tap to Apply)", es: "Portadas Verticales (Toca para Aplicar)")).font(.subheadline.bold())
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 10) {
                         ForEach(artGrids.prefix(12)) { item in
                             Button {
                                 editCover = item.url
                                 Task { await saveOverview() }
                             } label: {
-                                AsyncImage(url: URL(string: item.thumb ?? item.url)) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: { Color.gray.opacity(0.2) }
-                                .aspectRatio(2.0 / 3.0, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                Color.clear
+                                    .aspectRatio(2.0 / 3.0, contentMode: .fit)
+                                    .overlay {
+                                        AsyncImage(url: URL(string: item.thumb ?? item.url)) { img in
+                                            img.resizable().scaledToFill()
+                                        } placeholder: { Color.gray.opacity(0.2) }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
                 }
 
                 if !artHeroes.isEmpty {
-                    Text("Hero Banners (Tap to Apply)").font(.subheadline.bold())
+                    Text(appState.t("Hero Banners (Tap to Apply)", es: "Banners Hero (Toca para Aplicar)")).font(.subheadline.bold())
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 180))], spacing: 10) {
                         ForEach(artHeroes.prefix(8)) { item in
                             Button {
                                 editHero = item.url
                                 Task { await saveOverview() }
                             } label: {
-                                AsyncImage(url: URL(string: item.thumb ?? item.url)) { img in
-                                    img.resizable().scaledToFill()
-                                } placeholder: { Color.gray.opacity(0.2) }
-                                .aspectRatio(1920.0 / 620.0, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                Color.clear
+                                    .aspectRatio(1920.0 / 620.0, contentMode: .fit)
+                                    .overlay {
+                                        AsyncImage(url: URL(string: item.thumb ?? item.url)) { img in
+                                            img.resizable().scaledToFill()
+                                        } placeholder: { Color.gray.opacity(0.2) }
+                                    }
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
                 }
             }
-            .padding(.horizontal)
+            .padding(16)
+            .background(cardBg, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.horizontal, 16)
         }
     }
 
     private var addAchSheet: some View {
         NavigationStack {
             Form {
-                TextField("Achievement Title", text: $newAchName)
-                TextField("Unlock Description", text: $newAchDesc)
+                TextField(appState.t("Achievement Title", es: "Título del Logro"), text: $newAchName)
+                TextField(appState.t("Unlock Description", es: "Descripción"), text: $newAchDesc)
             }
-            .navigationTitle("Add Achievement")
+            .navigationTitle(appState.t("Add Achievement", es: "Añadir Logro"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showAddAch = false } }
+                ToolbarItem(placement: .cancellationAction) { Button(appState.t("Cancel", es: "Cancelar")) { showAddAch = false } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                    Button(appState.t("Add", es: "Añadir")) {
                         Task {
                             do {
                                 _ = try await APIClient.shared.createAchievement(gameId: game.id, name: newAchName, description: newAchDesc)
@@ -453,15 +663,15 @@ struct GameDetailView: View {
     private var steamImportSheet: some View {
         NavigationStack {
             Form {
-                Section("Import Official Steam Achievement Schema") {
+                Section(appState.t("Import Official Steam Achievement Schema", es: "Importar Logros Oficiales de Steam")) {
                     TextField("Steam AppID (e.g. 1245620)", text: $importAppId).keyboardType(.numberPad)
                 }
             }
-            .navigationTitle("Import Steam Schema")
+            .navigationTitle(appState.t("Import Steam Schema", es: "Importar de Steam"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showSteamImport = false } }
+                ToolbarItem(placement: .cancellationAction) { Button(appState.t("Cancel", es: "Cancelar")) { showSteamImport = false } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Import") {
+                    Button(appState.t("Import", es: "Importar")) {
                         Task {
                             do {
                                 let msg = try await APIClient.shared.importSteamSchema(gameId: game.id, appId: importAppId)
@@ -479,10 +689,10 @@ struct GameDetailView: View {
     private var retroSheet: some View {
         NavigationStack {
             Form {
-                Section("Search RetroAchievements") {
+                Section(appState.t("Search RetroAchievements", es: "Buscar en RetroAchievements")) {
                     HStack {
-                        TextField("Game Title", text: $raQuery)
-                        Button("Search") {
+                        TextField(appState.t("Game Title", es: "Título"), text: $raQuery)
+                        Button(appState.t("Search", es: "Buscar")) {
                             Task {
                                 raResults = (try? await APIClient.shared.searchRetro(title: raQuery)) ?? []
                             }
@@ -494,7 +704,7 @@ struct GameDetailView: View {
                         }
                     }
                 }
-                Section("Or Sync by RetroAchievements Game ID") {
+                Section(appState.t("Or Sync by RetroAchievements Game ID", es: "O sincronizar por ID de RetroAchievements")) {
                     HStack {
                         TextField("RA Game ID", text: $raGameId).keyboardType(.numberPad)
                         Button("Sync") { Task { await runRetroSync(id: raGameId) } }
@@ -502,7 +712,7 @@ struct GameDetailView: View {
                 }
             }
             .navigationTitle("RetroAchievements")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showRetroSheet = false } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(appState.t("Close", es: "Cerrar")) { showRetroSheet = false } } }
         }
     }
 
@@ -542,9 +752,8 @@ struct GameDetailView: View {
 
     private func toggleAchievement(_ ach: Achievement) async {
         let next = !ach.isUnlockedBool
-        appState.hapticImpact(next ? .medium : .light)
+        let wasCompleted = game.isCompleted100
 
-        // Optimistic offline update
         if let pid = appState.activeProfile?.id {
             OfflineStore.shared.optimisticToggleAchievement(profileId: pid, gameId: game.id, achievementId: ach.id, isUnlocked: next)
             achievements = OfflineStore.shared.loadAchievements(gameId: game.id)
@@ -552,6 +761,18 @@ struct GameDetailView: View {
                 game = updatedG
             }
             appState.games = OfflineStore.shared.loadGames(profileId: pid)
+        }
+
+        if next {
+            let reached100 = !wasCompleted && game.total_achievements > 0 && game.unlocked_achievements == game.total_achievements
+            appState.triggerTrophyUnlock(
+                title: ach.localizedTitle(lang: appState.lang),
+                gameTitle: game.title,
+                iconURL: ach.icon_unlocked,
+                reached100: reached100
+            )
+        } else {
+            appState.hapticImpact(.light)
         }
 
         do {
@@ -565,7 +786,7 @@ struct GameDetailView: View {
                 jsonBody: ["is_unlocked": next],
                 description: "Toggle \(ach.display_name)"
             )
-            appState.showToast("Saved offline — queued for cloud sync")
+            appState.showToast(appState.t("Saved offline — queued for sync", es: "Guardado sin conexión — en cola"))
         }
     }
 
@@ -595,10 +816,10 @@ struct GameDetailView: View {
             game = updated
             await appState.refreshLibraryAndSync()
             appState.hapticSuccess()
-            appState.showToast("Saved!")
+            appState.showToast(appState.t("Saved!", es: "¡Guardado!"))
         } catch {
             appState.sync.enqueue(method: "PUT", endpoint: "/games/\(game.id)", jsonBody: body, description: "Update \(game.title)")
-            appState.showToast("Saved offline — queued for cloud sync")
+            appState.showToast(appState.t("Saved offline — queued for sync", es: "Guardado sin conexión"))
         }
     }
 
@@ -606,7 +827,7 @@ struct GameDetailView: View {
         do {
             try await APIClient.shared.deleteGame(id: game.id, blacklist: blacklist)
             await appState.refreshLibraryAndSync()
-            appState.showToast(blacklist ? "Deleted & Blacklisted" : "Game deleted")
+            appState.showToast(blacklist ? appState.t("Deleted & Blacklisted", es: "Eliminado y Bloqueado") : appState.t("Game deleted", es: "Juego eliminado"))
             dismiss()
         } catch {
             appState.sync.enqueue(method: "DELETE", endpoint: "/games/\(game.id)", jsonBody: ["blacklist": blacklist], description: "Delete \(game.title)")

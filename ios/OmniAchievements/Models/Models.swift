@@ -54,7 +54,12 @@ struct Profile: Codable, Identifiable, Hashable {
     var updated_at: String?
 
     var effectiveLang: String { (language == "es") ? "es" : "en" }
-    var effectiveTheme: String { (theme == "light") ? "light" : "dark" }
+    var effectiveTheme: String {
+        switch theme {
+        case "light", "dark", "system": return theme
+        default: return "system"
+        }
+    }
     var effectiveAccent: String { accent_color.isEmpty ? "#6366f1" : accent_color }
 
     var parsedFamilyAccounts: [FamilyAccount] {

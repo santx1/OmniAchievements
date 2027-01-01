@@ -311,7 +311,7 @@ struct CreateProfileSheet: View {
                 "pin": pin,
                 "avatar": customAvatarURL.trimmingCharacters(in: .whitespaces),
                 "accent_color": selectedAccent,
-                "theme": "dark",
+                "theme": "system",
                 "language": appState.lang
             ])
             await appState.refreshProfiles()

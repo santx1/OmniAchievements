@@ -1,33 +1,89 @@
 import SwiftUI
 import UIKit
 
+struct TrophyUnlockNotification: Equatable {
+    let id = UUID()
+    let title: String
+    let subtitle: String
+    let iconURL: String?
+    let isPlatinum100: Bool
+}
+
 @MainActor
 final class AppState: ObservableObject {
     @Published var isLoading = true
     @Published var isMasterAuthenticated = false
     @Published var profiles: [Profile] = []
-    @Published var activeProfile: Profile? = nil
+    @Published var activeProfile: Profile? = nil {
+        didSet {
+            if let p = activeProfile {
+                themePreference = p.effectiveTheme
+                accentHexPreference = p.effectiveAccent
+                langPreference = p.effectiveLang
+                applyWindowInterfaceStyle()
+            }
+        }
+    }
     @Published var platforms: [CustomPlatform] = []
     @Published var games: [Game] = []
     @Published var toastMessage: String? = nil
     @Published var toastIsError = false
+    @Published var trophyBanner: TrophyUnlockNotification? = nil
+    @Published var showConfetti = false
+
+    @Published var themePreference: String = UserDefaults.standard.string(forKey: "omni_ios_theme") ?? "system" {
+        didSet {
+            UserDefaults.standard.set(themePreference, forKey: "omni_ios_theme")
+            applyWindowInterfaceStyle()
+        }
+    }
+    @Published var accentHexPreference: String = UserDefaults.standard.string(forKey: "omni_ios_accent") ?? "#6366f1" {
+        didSet {
+            UserDefaults.standard.set(accentHexPreference, forKey: "omni_ios_accent")
+        }
+    }
+    @Published var langPreference: String = UserDefaults.standard.string(forKey: "omni_ios_lang") ?? "en" {
+        didSet {
+            UserDefaults.standard.set(langPreference, forKey: "omni_ios_lang")
+        }
+    }
 
     let sync = SyncEngine.shared
 
-    var colorScheme: ColorScheme {
-        activeProfile?.effectiveTheme == "light" ? .light : .dark
+    var colorScheme: ColorScheme? {
+        switch themePreference {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil // Sync with iOS System Appearance
+        }
     }
 
     var accentColor: Color {
-        Color(hex: activeProfile?.effectiveAccent ?? "#6366f1")
+        Color(hex: accentHexPreference)
     }
 
     var lang: String {
-        activeProfile?.effectiveLang ?? "en"
+        langPreference == "es" ? "es" : "en"
     }
 
     func t(_ en: String, es: String) -> String {
         lang == "es" ? es : en
+    }
+
+    func applyWindowInterfaceStyle() {
+        let style: UIUserInterfaceStyle
+        switch themePreference {
+        case "light": style = .light
+        case "dark": style = .dark
+        default: style = .unspecified
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            if let windowScene = scene as? UIWindowScene {
+                for window in windowScene.windows {
+                    window.overrideUserInterfaceStyle = style
+                }
+            }
+        }
     }
 
     func hapticImpact(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
@@ -49,11 +105,39 @@ final class AppState: ObservableObject {
         }
     }
 
+    func triggerTrophyUnlock(title: String, gameTitle: String, iconURL: String?, reached100: Bool) {
+        let banner = TrophyUnlockNotification(
+            title: title,
+            subtitle: reached100 ? t("100% Platinum Completed! • \(gameTitle)", es: "¡100% Platino Completado! • \(gameTitle)") : gameTitle,
+            iconURL: iconURL,
+            isPlatinum100: reached100
+        )
+        trophyBanner = banner
+        if reached100 {
+            hapticSuccess()
+            showConfetti = true
+            Task {
+                try? await Task.sleep(nanoseconds: 2_800_000_000)
+                showConfetti = false
+            }
+        } else {
+            hapticImpact(.medium)
+        }
+
+        let currentId = banner.id
+        Task {
+            try? await Task.sleep(nanoseconds: 3_400_000_000)
+            if trophyBanner?.id == currentId {
+                trophyBanner = nil
+            }
+        }
+    }
+
     func bootstrap() async {
         isLoading = true
+        applyWindowInterfaceStyle()
         defer { isLoading = false }
 
-        // Restore offline cache immediately if tokens exist
         if APIClient.shared.masterToken != nil {
             let cachedProfiles = OfflineStore.shared.loadProfiles()
             if !cachedProfiles.isEmpty {
@@ -68,7 +152,6 @@ final class AppState: ObservableObject {
                 }
             }
 
-            // Validate against live server if reachable
             let health = await APIClient.shared.testConnection()
             if health.online {
                 let valid = await APIClient.shared.checkAuthStatus()
@@ -102,7 +185,6 @@ final class AppState: ObservableObject {
         activeProfile = profile
         hapticSuccess()
 
-        // Load cached immediately, then sync cloud
         games = OfflineStore.shared.loadGames(profileId: profile.id)
         platforms = OfflineStore.shared.loadPlatforms(profileId: profile.id)
         await refreshLibraryAndSync()
@@ -114,7 +196,6 @@ final class AppState: ObservableObject {
         games = OfflineStore.shared.loadGames(profileId: pid)
         platforms = OfflineStore.shared.loadPlatforms(profileId: pid)
 
-        // Fallback direct fetch if platforms empty
         if platforms.isEmpty, let livePlats = try? await APIClient.shared.listPlatforms() {
             platforms = livePlats
             OfflineStore.shared.cachePlatforms(profileId: pid, platforms: livePlats)

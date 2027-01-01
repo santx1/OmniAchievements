@@ -4,6 +4,7 @@ use crate::icons::{CrownIcon, GamepadIcon, PlusIcon, RefreshIcon, SearchIcon};
 use crate::state::AppCtx;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use omni_shared::badges::resolve_avatar_url;
 use omni_shared::i18n::tr;
 use omni_shared::models::Game;
 
@@ -66,6 +67,57 @@ pub fn LibraryView(
                     </button>
                 </div>
             </div>
+
+            // Gaming Showcase Summary Banner
+            {move || {
+                let list = games.get();
+                let total_games = list.len();
+                let completed_100 = list.iter().filter(|g| g.status == "completed_100").count();
+                let unlocked: i64 = list.iter().map(|g| g.unlocked_achievements).sum();
+                let available: i64 = list.iter().map(|g| g.total_achievements).sum();
+                let pct = if available > 0 { ((unlocked as f64 / available as f64) * 100.0).round() as i64 } else { 0 };
+                let dash_total = 150.8_f64;
+                let dash_offset = dash_total * (1.0 - (pct as f64 / 100.0));
+                let prof = ctx.active_profile.get();
+                let pname = prof.as_ref().map(|p| p.name.clone()).unwrap_or_else(|| "Player".into());
+                let avatar = prof.as_ref().map(|p| resolve_avatar_url(&p.avatar)).unwrap_or_default();
+
+                view! {
+                    <div class="summary-banner">
+                        <div class="summary-left">
+                            {(!avatar.is_empty()).then(|| view! { <img src=avatar class="summary-avatar" alt=pname.clone()/> })}
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-bold" style="font-size: 1.08rem;">{pname}</span>
+                                    {(completed_100 > 0).then(|| view! {
+                                        <span class="badge badge-gold">
+                                            <CrownIcon size=11/> {format!("{completed_100} × 100%")}
+                                        </span>
+                                    })}
+                                </div>
+                                <div class="summary-stats">
+                                    <span>{format!("🎮 {total_games} {}", tr(&ctx.lang.get(), "common.all"))}</span>
+                                    <span>{format!("🏆 {unlocked} / {available}")}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ring-wrap" style="width: 58px; height: 58px;">
+                            <svg width="58" height="58" viewBox="0 0 58 58" style="transform: rotate(-90deg);">
+                                <circle cx="29" cy="29" r="24" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="5"/>
+                                <circle
+                                    cx="29" cy="29" r="24" fill="none"
+                                    stroke=if pct == 100 { "#eab308" } else { "var(--accent)" }
+                                    stroke-width="5" stroke-linecap="round"
+                                    stroke-dasharray=format!("{dash_total}")
+                                    stroke-dashoffset=format!("{dash_offset}")
+                                />
+                            </svg>
+                            <div class="ring-label">{format!("{pct}%")}</div>
+                        </div>
+                    </div>
+                }
+            }}
 
             // Search & Sort Toolbar
             <div class="toolbar">

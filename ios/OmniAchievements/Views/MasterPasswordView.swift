@@ -13,7 +13,9 @@ struct MasterPasswordView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ZStack {
+                AmbientShowcaseBackground()
+                ScrollView {
                 VStack(spacing: 24) {
                     VStack(spacing: 12) {
                         ZStack {
@@ -105,6 +107,7 @@ struct MasterPasswordView: View {
                     .frame(maxWidth: 460)
                 }
                 .padding()
+            }
             }
         }
     }

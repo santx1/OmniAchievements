@@ -6,7 +6,7 @@ struct SettingsView: View {
     @ObservedObject var sync = SyncEngine.shared
 
     @State private var profileName = ""
-    @State private var theme = "dark"
+    @State private var theme = "system"
     @State private var accentHex = "#6366f1"
     @State private var lang = "en"
     @State private var newPin = ""
@@ -30,7 +30,7 @@ struct SettingsView: View {
     @State private var newMasterPw = ""
 
     private var oneLineDeckyCmd: String {
-        let url = APIClient.shared.serverURL.isEmpty ? "http://<SERVER_IP>:3001" : APIClient.shared.serverURL
+        let url = APIClient.shared.serverURL.isEmpty ? "http://<SERVER_IP>:3002" : APIClient.shared.serverURL
         let tok = deckyToken.isEmpty ? "<GENERATE_TOKEN_FIRST>" : deckyToken
         return "sudo mkdir -p ~/homebrew/settings/OmniAchievements ~/.config && echo '{\"server_url\":\"\(url)\",\"token\":\"\(tok)\"}' | sudo tee ~/homebrew/settings/OmniAchievements/config.json ~/.config/omni_achievements_decky.json >/dev/null && sudo systemctl restart plugin_loader.service"
     }
@@ -38,14 +38,14 @@ struct SettingsView: View {
     var body: some View {
         Form {
             // 1. Offline Sync & Connection
-            Section("Offline Storage & Cloud Sync") {
+            Section(appState.t("Offline Storage & Cloud Sync", es: "Almacenamiento y Sincronización")) {
                 HStack {
-                    Text("Status")
+                    Text(appState.t("Status", es: "Estado"))
                     Spacer()
                     SyncStatusPill(state: sync.state)
                 }
                 HStack {
-                    Text("Server")
+                    Text(appState.t("Server", es: "Servidor"))
                     Spacer()
                     Text(APIClient.shared.serverURL).font(.caption).foregroundStyle(.secondary)
                 }
@@ -53,61 +53,96 @@ struct SettingsView: View {
                     Task {
                         let ok = await appState.sync.syncNow()
                         await appState.refreshLibraryAndSync()
-                        appState.showToast(ok ? "Synced with server!" : "Server unreachable (offline)", isError: !ok)
+                        appState.showToast(ok ? appState.t("Synced with server!", es: "¡Sincronizado!") : appState.t("Server unreachable (offline)", es: "Servidor sin conexión"), isError: !ok)
                     }
                 } label: {
-                    Label("Sync With Server Now", systemImage: "arrow.triangle.2.circlepath")
+                    Label(appState.t("Sync With Server Now", es: "Sincronizar Ahora"), systemImage: "arrow.triangle.2.circlepath")
                 }
                 Button(role: .destructive) {
                     OfflineStore.shared.clearAll()
-                    appState.showToast("Offline cache cleared")
+                    appState.showToast(appState.t("Offline cache cleared", es: "Caché local borrada"))
                 } label: {
-                    Label("Clear Local Cache", systemImage: "trash")
+                    Label(appState.t("Clear Local Cache", es: "Borrar Caché Local"), systemImage: "trash")
                 }
             }
 
-            // 2. Profile & Appearance
-            Section("Profile & Appearance") {
-                TextField("Display Name", text: $profileName)
-                Picker("Theme", selection: $theme) {
-                    Text("OLED Dark").tag("dark")
-                    Text("Crisp Light").tag("light")
+            // 2. Profile & Appearance (Instant live theme, accent & language!)
+            Section(appState.t("Profile & Appearance", es: "Perfil y Apariencia")) {
+                TextField(appState.t("Display Name", es: "Nombre"), text: $profileName)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(appState.t("Appearance", es: "Tema"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Picker(appState.t("Appearance", es: "Tema"), selection: $theme) {
+                        Label(appState.t("System", es: "Sistema"), systemImage: "iphone").tag("system")
+                        Label(appState.t("Light", es: "Claro"), systemImage: "sun.max.fill").tag("light")
+                        Label(appState.t("Dark", es: "Oscuro"), systemImage: "moon.fill").tag("dark")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: theme) { newVal in
+                        guard newVal != appState.themePreference else { return }
+                        appState.themePreference = newVal
+                        appState.hapticImpact(.light)
+                        Task { await quickPersistAppearance() }
+                    }
                 }
-                Picker("Language", selection: $lang) {
+                .padding(.vertical, 4)
+
+                Picker(appState.t("Language", es: "Idioma"), selection: $lang) {
                     Text("English").tag("en")
                     Text("Español").tag("es")
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(AccentPreset.all) { preset in
-                            Button {
-                                accentHex = preset.hex
-                            } label: {
-                                Circle()
-                                    .fill(Color(hex: preset.hex))
-                                    .frame(width: 30, height: 30)
-                                    .overlay(Circle().stroke(Color.primary, lineWidth: accentHex == preset.hex ? 3 : 0))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }.padding(.vertical, 4)
+                .onChange(of: lang) { newVal in
+                    guard newVal != appState.langPreference else { return }
+                    appState.langPreference = newVal
+                    Task { await quickPersistAppearance() }
                 }
-                SecureField("New 6-Digit PIN (Optional)", text: $newPin).keyboardType(.numberPad)
-                Button("Save Profile Settings") { Task { await saveProfile() } }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(appState.t("Accent Color", es: "Color de Acento"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 12) {
+                            ForEach(AccentPreset.all) { preset in
+                                Button {
+                                    accentHex = preset.hex
+                                    appState.accentHexPreference = preset.hex
+                                    appState.hapticImpact(.light)
+                                    Task { await quickPersistAppearance() }
+                                } label: {
+                                    Circle()
+                                        .fill(Color(hex: preset.hex))
+                                        .frame(width: 32, height: 32)
+                                        .overlay(Circle().stroke(Color.primary, lineWidth: accentHex == preset.hex ? 3 : 0))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }.padding(.vertical, 4)
+                    }
+                }
+
+                SecureField(appState.t("New 6-Digit PIN (Optional)", es: "Nuevo PIN de 6 dígitos (Opcional)"), text: $newPin)
+                    .keyboardType(.numberPad)
+
+                Button(appState.t("Save Profile Settings", es: "Guardar Ajustes de Perfil")) {
+                    Task { await saveProfile() }
+                }
             }
 
             // 3. Steam Deck & Handhelds (Decky Plugin)
-            Section("Steam Deck & Handhelds (Decky Plugin)") {
-                Button("Generate 1-Year Pairing Token") {
+            Section(appState.t("Steam Deck & Handhelds (Decky Plugin)", es: "Steam Deck y Handhelds (Decky)")) {
+                Button(appState.t("Generate 1-Year Pairing Token", es: "Generar Token de Emparejamiento (1 Año)")) {
                     Task { await generateDeckyToken() }
                 }
                 if !deckyToken.isEmpty {
                     Button {
                         UIPasteboard.general.string = oneLineDeckyCmd
                         appState.hapticSuccess()
-                        appState.showToast("1-Line sudo pairing command copied!")
+                        appState.showToast(appState.t("1-Line sudo pairing command copied!", es: "¡Comando sudo copiado!"))
                     } label: {
-                        Label("Copy 1-Line Setup Command (sudo)", systemImage: "doc.on.doc.fill")
+                        Label(appState.t("Copy 1-Line Setup Command (sudo)", es: "Copiar Comando 1-Línea (sudo)"), systemImage: "doc.on.doc.fill")
                     }
                     Text(oneLineDeckyCmd)
                         .font(.system(.caption2, design: .monospaced))
@@ -117,11 +152,11 @@ struct SettingsView: View {
             }
 
             // 4. Steam Web API & Family Sharing
-            Section("Steam Web API & Family Sharing") {
+            Section(appState.t("Steam Web API & Family Sharing", es: "Steam Web API y Familia")) {
                 HStack {
-                    TextField("Steam Vanity URL or Username", text: $vanityInput)
+                    TextField(appState.t("Steam Vanity URL or Username", es: "Usuario o URL de Steam"), text: $vanityInput)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Resolve") {
+                    Button(appState.t("Resolve", es: "Resolver")) {
                         Task {
                             do {
                                 steamId = try await APIClient.shared.resolveSteamVanity(vanityInput)
@@ -146,9 +181,9 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    TextField("Family Name", text: $famName)
+                    TextField(appState.t("Family Name", es: "Nombre"), text: $famName)
                     TextField("SteamID64", text: $famSteamId).keyboardType(.numberPad)
-                    Button("Add") {
+                    Button(appState.t("Add", es: "Añadir")) {
                         let sid = famSteamId.trimmingCharacters(in: .whitespaces)
                         guard !sid.isEmpty else { return }
                         familyAccounts.append(FamilyAccount(name: famName.isEmpty ? "Family" : famName, steamId: sid))
@@ -156,27 +191,27 @@ struct SettingsView: View {
                     }
                 }
 
-                Button("Save Steam & Family") { Task { await saveSteamAndFamily() } }
+                Button(appState.t("Save Steam & Family", es: "Guardar Steam y Familia")) { Task { await saveSteamAndFamily() } }
             }
 
             // 5. RetroAchievements
             Section("RetroAchievements") {
-                TextField("Username", text: $retroUser).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField(appState.t("Username", es: "Usuario"), text: $retroUser).textInputAutocapitalization(.never).autocorrectionDisabled()
                 SecureField("Web API Key", text: $retroKey)
-                Button("Save RetroAchievements") { Task { await saveRetro() } }
+                Button(appState.t("Save RetroAchievements", es: "Guardar RetroAchievements")) { Task { await saveRetro() } }
             }
 
             // 6. Custom Platforms
-            Section("Custom Platforms") {
+            Section(appState.t("Custom Platforms", es: "Plataformas Personalizadas")) {
                 HStack {
-                    TextField("New Platform (e.g. PS5, GBA)", text: $newPlatName)
-                    Button("Add") {
+                    TextField(appState.t("New Platform (e.g. PS5, GBA)", es: "Nueva Plataforma (ej. PS5, GBA)"), text: $newPlatName)
+                    Button(appState.t("Add", es: "Añadir")) {
                         Task {
                             guard !newPlatName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                             _ = try? await APIClient.shared.createPlatform(name: newPlatName, color: newPlatColor)
                             newPlatName = ""
                             await appState.refreshLibraryAndSync()
-                            appState.showToast("Platform added!")
+                            appState.showToast(appState.t("Platform added!", es: "¡Plataforma añadida!"))
                         }
                     }
                 }
@@ -196,7 +231,7 @@ struct SettingsView: View {
             }
 
             // 7. Global Server Keys & Security
-            Section("Server Keys & Master Password") {
+            Section(appState.t("Server Keys & Master Password", es: "Claves del Servidor y Contraseña")) {
                 if let s = sysSettings {
                     Text("Steam: \(s.hasSteamApiKey ? s.steamApiKeyMasked : "Not set") • SGDB: \(s.hasSteamGridDbApiKey ? s.steamGridDbApiKeyMasked : "Not set") • Gemini: \(s.hasGeminiApiKey ? s.geminiApiKeyMasked : "Not set")")
                         .font(.caption2).foregroundStyle(.secondary)
@@ -204,13 +239,13 @@ struct SettingsView: View {
                 SecureField("Global Steam API Key", text: $globalSteamKey)
                 SecureField("SteamGridDB API Key", text: $globalSgdbKey)
                 SecureField("Google Gemini API Key", text: $globalGeminiKey)
-                SecureField("New Master Password (min 6 chars)", text: $newMasterPw)
-                Button("Update Server Keys") { Task { await saveSystemKeys() } }
+                SecureField(appState.t("New Master Password (min 6 chars)", es: "Nueva Contraseña Maestra (mín. 6)"), text: $newMasterPw)
+                Button(appState.t("Update Server Keys", es: "Actualizar Claves")) { Task { await saveSystemKeys() } }
             }
 
             // 8. Backups & Session
-            Section("Backups & Account") {
-                Button("Create Server SQLite Snapshot Now") {
+            Section(appState.t("Backups & Account", es: "Copias de Seguridad y Cuenta")) {
+                Button(appState.t("Create Server SQLite Snapshot Now", es: "Crear Copia SQLite Ahora")) {
                     Task {
                         do {
                             let msg = try await APIClient.shared.triggerBackupSnapshot()
@@ -218,16 +253,16 @@ struct SettingsView: View {
                         } catch { appState.showToast(error.localizedDescription, isError: true) }
                     }
                 }
-                Button("Copy Full JSON Backup") {
+                Button(appState.t("Copy Full JSON Backup", es: "Copiar Backup JSON Completo")) {
                     Task {
                         if let raw = try? await APIClient.shared.exportBackupJSON() {
                             UIPasteboard.general.string = raw
-                            appState.showToast("Full backup JSON copied to clipboard!")
+                            appState.showToast(appState.t("Backup JSON copied!", es: "¡Backup JSON copiado!"))
                         }
                     }
                 }
-                Button("Switch Household Profile") { appState.switchProfile() }
-                Button("Lock Server Gateway", role: .destructive) { appState.lockServer() }
+                Button(appState.t("Switch Household Profile", es: "Cambiar de Perfil")) { appState.switchProfile() }
+                Button(appState.t("Lock Server Gateway", es: "Bloquear Servidor"), role: .destructive) { appState.lockServer() }
             }
         }
         .navigationTitle(appState.t("Settings", es: "Ajustes"))
@@ -240,12 +275,23 @@ struct SettingsView: View {
     private func hydrate() {
         guard let p = appState.activeProfile else { return }
         profileName = p.name
-        theme = p.effectiveTheme
-        accentHex = p.effectiveAccent
-        lang = p.effectiveLang
+        theme = appState.themePreference
+        accentHex = appState.accentHexPreference
+        lang = appState.langPreference
         steamId = p.steam_id ?? ""
         retroUser = p.retro_username ?? ""
         familyAccounts = p.parsedFamilyAccounts
+    }
+
+    private func quickPersistAppearance() async {
+        guard let pid = appState.activeProfile?.id else { return }
+        if let updated = try? await APIClient.shared.updateProfile(id: pid, body: [
+            "theme": theme,
+            "accent_color": accentHex,
+            "language": lang
+        ]) {
+            appState.activeProfile = updated
+        }
     }
 
     private func saveProfile() async {
@@ -264,7 +310,7 @@ struct SettingsView: View {
             appState.activeProfile = updated
             newPin = ""
             appState.hapticSuccess()
-            appState.showToast("Profile updated!")
+            appState.showToast(appState.t("Profile updated!", es: "¡Perfil actualizado!"))
         } catch { appState.showToast(error.localizedDescription, isError: true) }
     }
 
@@ -273,7 +319,7 @@ struct SettingsView: View {
         do {
             deckyToken = try await APIClient.shared.generateDeckyToken(profileId: pid)
             appState.hapticSuccess()
-            appState.showToast("Decky pairing token generated!")
+            appState.showToast(appState.t("Decky pairing token generated!", es: "¡Token generado!"))
         } catch { appState.showToast(error.localizedDescription, isError: true) }
     }
 
@@ -286,7 +332,7 @@ struct SettingsView: View {
                 "family_steam_ids": famData
             ])
             appState.activeProfile = updated
-            appState.showToast("Steam settings saved!")
+            appState.showToast(appState.t("Steam settings saved!", es: "¡Ajustes de Steam guardados!"))
         } catch { appState.showToast(error.localizedDescription, isError: true) }
     }
 
@@ -298,7 +344,7 @@ struct SettingsView: View {
             let updated = try await APIClient.shared.updateProfile(id: pid, body: body)
             appState.activeProfile = updated
             retroKey = ""
-            appState.showToast("RetroAchievements saved!")
+            appState.showToast(appState.t("RetroAchievements saved!", es: "¡RetroAchievements guardado!"))
         } catch { appState.showToast(error.localizedDescription, isError: true) }
     }
 
@@ -312,7 +358,7 @@ struct SettingsView: View {
             try await APIClient.shared.updateSystemSettings(body)
             newMasterPw = ""; globalSteamKey = ""; globalSgdbKey = ""; globalGeminiKey = ""
             sysSettings = try? await APIClient.shared.getSystemSettings()
-            appState.showToast("Server configuration saved!")
+            appState.showToast(appState.t("Server configuration saved!", es: "¡Configuración guardada!"))
         } catch { appState.showToast(error.localizedDescription, isError: true) }
     }
 }

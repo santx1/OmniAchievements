@@ -25,7 +25,7 @@ fn App() -> impl IntoView {
 
     // Bootstrap session from LocalStorage on startup
     Effect::new(move |_| {
-        apply_dom_theme("dark", "#6366f1");
+        apply_dom_theme("system", "#6366f1");
         spawn_local(async move {
             let authed = api::check_auth_status().await;
             ctx.is_master_auth.set(authed);
@@ -108,6 +108,50 @@ fn App() -> impl IntoView {
                     }.into_any()
                 }
             }}
+
+            {move || ctx.show_confetti.get().then(|| {
+                let colors = ["#facc15", "#6366f1", "#06b6d4", "#10b981", "#f43f5e", "#a855f7"];
+                view! {
+                    <div class="confetti-layer">
+                        {(0..32).map(|i| {
+                            let left = (i * 31 + 7) % 98;
+                            let delay = (i % 7) as f64 * 0.08;
+                            let color = colors[i % colors.len()];
+                            view! {
+                                <div
+                                    class="confetti-piece"
+                                    style=format!("left: {left}%; background: {color}; animation-delay: {delay}s;")
+                                ></div>
+                            }
+                        }).collect_view()}
+                    </div>
+                }
+            })}
+
+            {move || ctx.trophy_banner.get().map(|b| {
+                let es = ctx.lang.get() == "es";
+                let kicker = if b.is_platinum {
+                    if es { "¡PLATINO 100% DESBLOQUEADO!" } else { "PLATINUM 100% UNLOCKED!" }
+                } else {
+                    if es { "LOGRO DESBLOQUEADO" } else { "TROPHY UNLOCKED" }
+                };
+                view! {
+                    <div class=if b.is_platinum { "trophy-banner platinum" } else { "trophy-banner" }>
+                        <div class="trophy-banner-badge">
+                            {if !b.icon.is_empty() {
+                                view! { <img src=b.icon alt="trophy"/> }.into_any()
+                            } else {
+                                view! { <span>{if b.is_platinum { "👑" } else { "🏆" }}</span> }.into_any()
+                            }}
+                        </div>
+                        <div style="min-width: 0;">
+                            <div class="trophy-kicker">{kicker}</div>
+                            <div class="font-bold text-sm" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{b.title}</div>
+                            <div class="text-xs text-muted" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{b.subtitle}</div>
+                        </div>
+                    </div>
+                }
+            })}
 
             {move || ctx.toast.get().map(|(msg, is_err)| view! {
                 <div class=if is_err { "toast error" } else { "toast" }>{msg}</div>

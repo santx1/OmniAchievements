@@ -10,6 +10,24 @@ and this project adheres to the **`a.b.c`** versioning scheme:
 
 ---
 
+## [1.1.0] - 2027-01-01
+
+### Added
+- **Console / Gaming Showcase UI Redesign (SwiftUI iOS & Leptos Web)**:
+  - Adaptive dual-orb ambient artwork glow backgrounds for both Bright/Light and OLED Dark modes.
+  - Compact **Gaming Summary Showcase Banner** at the top of the Library with profile avatar glow ring, 100% crown tally, unlocked trophy counts, and an animated **Circular Completion Ring**.
+  - Upgraded 2:3 game cover cards with cover vignettes, depth shadows, and metallic gold glow borders on 100% Platinum completions.
+  - PlayStation / Steam-style sliding **"Trophy Unlocked!"** animated notification banner on achievement unlock + celebratory **100% Confetti Particle Burst** & haptics.
+  - Upgraded **Statistics** dashboard with hero completion ring card and colored icon medallions.
+- **Sync with System Theme + Instant Bright / Light Mode**:
+  - Added 3-mode appearance selector (**System** / **Light** / **Dark**, defaulting to **System**) on both SwiftUI iOS (updating `UIWindow.overrideUserInterfaceStyle` immediately across navigation bars, sheets, and Liquid Glass tab bars) and Leptos Web (using `prefers-color-scheme` media query).
+- **Complete EN/ES Bilingual Localization** across Game Detail, Library, Statistics, and Settings screens.
+
+### Fixed
+- **iOS `GameDetailView` Horizontal Clipping**: Strictly constrained hero banner `AsyncImage` inside a `GeometryReader`-bounded overlay container so wide 1920x620 Steam heroes never inflate the `ScrollView` width or clip left/right content, and replaced cramped action pills with a crisp AI Architect pill + native Tools Menu.
+
+---
+
 ## [1.0.1] - 2027-01-01
 
 ### Fixed

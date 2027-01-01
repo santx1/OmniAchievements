@@ -106,7 +106,7 @@ async fn create_profile(
         .avatar
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(default_avatar_uri);
-    let theme = body.theme.unwrap_or_else(|| "dark".into());
+    let theme = body.theme.unwrap_or_else(|| "system".into());
     let accent = body.accent_color.unwrap_or_else(|| "#6366f1".into());
     let lang = body.language.unwrap_or_else(|| "en".into());
     let steam_id = body.steam_id.unwrap_or_default().trim().to_string();

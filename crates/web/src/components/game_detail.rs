@@ -450,6 +450,8 @@ pub fn GameDetailModal(
                                                                 if !a.icon_locked.is_empty() { a.icon_locked.clone() } else { a.icon_unlocked.clone() }
                                                             };
                                                             let name = a.localized_name(&lang).to_string();
+                                                            let name_for_pop = name.clone();
+                                                            let icon_for_pop = if !a.icon_unlocked.is_empty() { a.icon_unlocked.clone() } else { icon.clone() };
                                                             let desc = a.localized_description(&lang).to_string();
                                                             let unlocked_at = a.unlocked_at.clone();
 
@@ -471,8 +473,18 @@ pub fn GameDetailModal(
                                                                             on:click=move |_| {
                                                                                 let id = aid.clone();
                                                                                 let next = !unlocked;
+                                                                                let ach_title = name_for_pop.clone();
+                                                                                let ach_icon = icon_for_pop.clone();
+                                                                                let g_title = g_title_for_ai.get_value();
+                                                                                let cur_game = game.get_untracked();
                                                                                 spawn_local(async move {
                                                                                     if api::toggle_achievement(&id, next).await.is_ok() {
+                                                                                        if next {
+                                                                                            let reached_100 = cur_game
+                                                                                                .map(|cg| cg.total_achievements > 0 && cg.unlocked_achievements + 1 >= cg.total_achievements)
+                                                                                                .unwrap_or(false);
+                                                                                            ctx.trigger_trophy_unlock(ach_title, g_title, ach_icon, reached_100);
+                                                                                        }
                                                                                         reload_tick.update(|v| *v += 1);
                                                                                         ctx.bump_library();
                                                                                     }
